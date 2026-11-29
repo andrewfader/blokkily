@@ -122,7 +122,15 @@ ColumnLayout {
     signal renameRequested(string kind, int index, string name)
     signal patternMenuRequested(int index, string name)
     required property var pickTrack
+    // The height the gap under the panel was dragged to (0: a lane for every
+    // track). Shorter than that, the lanes scroll.
+    property real heightOverride: 0
+    readonly property bool sized: heightOverride > 0
     Layout.fillWidth: true
+    Layout.minimumHeight: 150
+    Layout.preferredHeight: sized ? Math.max(150, heightOverride) : -1
+    // Unsized it has what its lanes want and no more: the editors fill.
+    Layout.maximumHeight: sized ? Math.max(150, heightOverride) : implicitHeight
     spacing: 6
 
     RowLayout {
@@ -213,6 +221,9 @@ ColumnLayout {
         // the rest of the window.
         Layout.preferredHeight: 28 + 42 + Math.max(1, songModel.trackCount) * 24 + 52
                                 + (arrangeScroll.contentWidth > arrangeScroll.width + 1 ? 8 : 0)
+        // Sized, it has what the panel was given instead.
+        Layout.fillHeight: root.sized
+        Layout.minimumHeight: 60
         radius: 6; color: Theme.panel; border.color: Theme.line; clip: true
 
         Flickable {
@@ -224,8 +235,25 @@ ColumnLayout {
             // clips, the tempo points and the automation under it.
             interactive: false
             contentWidth: arrangementRows.width
-            contentHeight: height
+            contentHeight: arrangementRows.height
             boundsBehavior: Flickable.StopAtBounds
+            // Only a panel sized shorter than its lanes scrolls up and down.
+            readonly property bool overflows: contentHeight > height + 1
+            ScrollBar.vertical: ScrollBar {
+                objectName: "arrangeScrollBarV"
+                policy: arrangeScroll.overflows ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                width: 6
+            }
+            WheelHandler {
+                objectName: "arrangeLanesWheel"
+                enabled: arrangeScroll.overflows
+                acceptedModifiers: Qt.NoModifier
+                onWheel: function(event) {
+                    arrangeScroll.contentY = Math.max(0, Math.min(
+                        arrangeScroll.contentHeight - arrangeScroll.height,
+                        arrangeScroll.contentY - event.angleDelta.y))
+                }
+            }
             ScrollBar.horizontal: ScrollBar {
                 objectName: "arrangeScrollBar"
                 policy: arrangeScroll.contentWidth > arrangeScroll.width + 1
@@ -277,7 +305,7 @@ ColumnLayout {
             objectName: "arrangementRows"
             width: root.headerWidth + root.barGap + root.laneRoom
                    + Math.max(0, songModel.bars - 1) * root.barGap
-            height: arrangeScroll.height
+            height: root.sized ? Math.max(arrangeScroll.height, implicitHeight) : arrangeScroll.height
             spacing: 2
 
             // A ruler over the bars, so the playhead is something

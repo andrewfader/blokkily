@@ -3,14 +3,17 @@
 // when the pointer rests on their strip, stay while used, and go when not;
 // keys and the tour bring them out; a wide window docks them only when
 // DOCK · WHEN WIDE is on, and auto-hide off docks one; the editors' panels
-// move by their grips and the keyboard is sized by the gap under it; a bar
-// widens by its inner edge; RESET puts it all back.
+// move by their grips; the arrangement, the editors, the keyboard and the
+// step grid's track rows are sized by the gaps under them; STEP shows the
+// grid with the arrangement and the keyboard; a bar widens by its inner
+// edge; RESET puts it all back.
 // Everything is driven through pointer and key events at the real window.
 #include "verify/harness.hpp"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <iostream>
@@ -292,9 +295,182 @@ void run_window_layout(VerifyContext& ctx) {
     }
     ctx.reached("window layout: the step grid's gap sizes it and its grip moves it under the tracker and roll");
 
+    // ------------------- every stacked panel sizes, and its gap says so
+    {
+        auto* scroll = ctx.named("editorScroll");
+        // Scrolls the column so `item` is in the middle of it, as far as it goes.
+        const auto show = [&](QQuickItem* item) {
+            if (!scroll || !item) return;
+            layout();
+            const double most = std::max(0.0, scroll->property("contentHeight").toDouble() - scroll->height());
+            const double at = item->mapToItem(scroll, QPointF(0, 0)).y() + scroll->property("contentY").toDouble();
+            scroll->setProperty("contentY", std::clamp(at - scroll->height() / 2, 0.0, most));
+            settle(50);
+        };
+        // The cursor a gap shows: its pointer area's, once the pointer is over
+        // it and nothing above it has taken the hover.
+        const auto cursor_over = [&](QQuickItem* item) {
+            hover(item);
+            QQuickItem* area = item->property("containsMouse").isValid() ? item : nullptr;
+            for (auto* child : item->childItems())
+                if (area == nullptr && child->property("containsMouse").isValid()) area = child;
+            if (area == nullptr || !area->property("containsMouse").toBool()) return Qt::ForbiddenCursor;
+            return area->cursor().shape();
+        };
+        const auto double_click = [&](QQuickItem* item) {
+            ctx.click_at(item, centre(item), Qt::LeftButton);
+            ctx.mouse_at(item, centre(item), QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton);
+            ctx.mouse_at(item, centre(item), QEvent::MouseButtonDblClick, Qt::LeftButton, Qt::LeftButton);
+            ctx.mouse_at(item, centre(item), QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton);
+            settle(50);
+        };
+        auto* section = ctx.named("gridSection");
+        auto* grid = ctx.named("stepGrid");
+        auto* step_editors = ctx.named("stepEditors");
+        check(section && grid && step_editors);
+        if (!(section && grid && step_editors)) return;
+
+        // A song of many tracks, with the step grid sized as it was above:
+        // every track's row is on screen and the grid under them is still
+        // one that can be used, not squeezed out by the rows.
+        while (ctx.song.trackCount() < 12) c.addTrack();
+        settle(100);
+        show(section);
+        const int rows = ctx.song.trackCount();
+        const auto last_row = [&] { return ctx.named(QStringLiteral("stemRow%1").arg(rows - 1)); };
+        const auto rows_clear_of_grid = [&] {
+            auto* row = last_row();
+            return row && row->isVisible() &&
+                   row->mapToItem(section, QPointF(0, row->height())).y() <= grid->y() + 0.5 &&
+                   grid->y() + grid->height() <= section->height() + 0.5;
+        };
+        std::cerr << "rack of " << rows << ": section h " << section->height() << " grid y " << grid->y() << " h "
+                  << grid->height() << '\n';
+        if (!rows_clear_of_grid() || !VerifyContext::usable(grid, 200, 40))
+            std::cerr << "REGRESSION: a sized step grid loses its rows or its grid to a song of many tracks\n";
+        check(rows_clear_of_grid());
+        check(VerifyContext::usable(grid, 200, 40));
+
+        // The gap between the tracks' rows and the grid makes the rows taller.
+        auto* rack_sizer = ctx.named("sizer_rack");
+        auto* row0 = ctx.named("stemRow0");
+        check(rack_sizer && rack_sizer->isVisible() && VerifyContext::usable(rack_sizer, 200, 5) && row0);
+        if (rack_sizer && row0) {
+            const double natural = row0->height();
+            check(cursor_over(rack_sizer) == Qt::SizeVerCursor);
+            drag(rack_sizer, QPointF(0, rows * 8.0));
+            settle(50);
+            std::cerr << "stem rows " << natural << " -> " << row0->height() << '\n';
+            check(std::abs(row0->height() - (natural + 8)) <= 1.0);
+            check(std::abs(c.uiSettings().value("ui/stemRowHeight").toDouble() - (natural + 8)) <= 1.0);
+            check(rows_clear_of_grid() && VerifyContext::usable(grid, 200, 40));
+            if (ctx.parser.isSet("screenshot")) {
+                QString path = ctx.parser.value("screenshot");
+                check(ctx.save_screenshot_to(path.left(path.size() - 4) + QStringLiteral("-rows.png")));
+            }
+            show(rack_sizer);
+            double_click(rack_sizer);
+            check(std::abs(row0->height() - natural) <= 0.5 && !c.uiSettings().contains("ui/stemRowHeight"));
+        }
+        ctx.reached("window layout: the gap under the tracks' rows makes them taller");
+
+        // The gap under the editors sizes them as a whole.
+        auto* editors_sizer = ctx.named("sizer_editors");
+        check(editors_sizer && editors_sizer->isVisible() && VerifyContext::usable(editors_sizer, 200, 8));
+        if (editors_sizer) {
+            show(editors_sizer);
+            const double filled = step_editors->height();
+            check(cursor_over(editors_sizer) == Qt::SizeVerCursor);
+            drag(editors_sizer, QPointF(0, 60));
+            settle(50);
+            std::cerr << "editors " << filled << " -> " << step_editors->height() << '\n';
+            check(std::abs(step_editors->height() - (filled + 60)) <= 2.0);
+            check(std::abs(c.uiSettings().value("ui/editorsHeight").toDouble() - (filled + 60)) <= 2.0);
+            show(editors_sizer);
+            double_click(editors_sizer);
+            check(!c.uiSettings().contains("ui/editorsHeight"));
+        }
+        // The gap under the arrangement makes it shorter, and its tracks scroll.
+        auto* arrangement_sizer = ctx.named("sizer_arrangement");
+        auto* lanes = ctx.named("arrangeScroll");
+        check(arrangement_sizer && arrangement_sizer->isVisible() && lanes && arrangement);
+        if (arrangement_sizer && lanes && arrangement) {
+            show(arrangement_sizer);
+            const double natural = arrangement->height();
+            check(lanes->property("contentHeight").toDouble() <= lanes->height() + 0.5);
+            check(cursor_over(arrangement_sizer) == Qt::SizeVerCursor);
+            drag(arrangement_sizer, QPointF(0, -80));
+            settle(50);
+            std::cerr << "arrangement " << natural << " -> " << arrangement->height() << " lanes "
+                      << lanes->property("contentHeight").toDouble() << " in " << lanes->height() << '\n';
+            check(std::abs(arrangement->height() - (natural - 80)) <= 2.0);
+            check(std::abs(c.uiSettings().value("ui/arrangementHeight").toDouble() - (natural - 80)) <= 2.0);
+            check(lanes->property("contentHeight").toDouble() > lanes->height() + 40);
+            show(arrangement_sizer);
+            double_click(arrangement_sizer);
+            check(std::abs(arrangement->height() - natural) <= 0.5 && !c.uiSettings().contains("ui/arrangementHeight"));
+        }
+        // The gaps that were there already say what they do, too.
+        if (auto* gap = ctx.named("sizer_keyboard")) {
+            show(gap);
+            check(cursor_over(gap) == Qt::SizeVerCursor);
+        }
+        if (auto* gap = ctx.named("sizer_grid")) {
+            show(gap);
+            check(cursor_over(gap) == Qt::SizeVerCursor);
+        }
+        if (auto* edge = ctx.named("trackListSizer")) {
+            show(edge);
+            check(cursor_over(edge) == Qt::SizeHorCursor);
+        }
+        ctx.reached("window layout: the editors and the arrangement size by their gaps, under a sizing cursor");
+
+        // STEP: the step grid without the tracker and the roll, with the
+        // arrangement and the keyboard.
+        check(click("viewSTEP"));
+        settle(100);
+        auto* split = ctx.named("editorSplit");
+        check(split && !split->isVisible());
+        check(section->isVisible() && VerifyContext::usable(section, 400, 100) && VerifyContext::usable(grid, 200, 40));
+        check(arrangement && arrangement->isVisible() && VerifyContext::usable(arrangement, 400, 100));
+        check(keyboard && keyboard->isVisible() && VerifyContext::usable(keyboard, 400, 140));
+        check(rows_clear_of_grid());
+        // Sized here, the grid keeps a height of its own for this view.
+        editors_sizer = ctx.named("sizer_editors");
+        check(editors_sizer && editors_sizer->isVisible());
+        if (editors_sizer) {
+            show(editors_sizer);
+            const double filled = step_editors->height();
+            drag(editors_sizer, QPointF(0, 50));
+            settle(50);
+            std::cerr << "step view editors " << filled << " -> " << step_editors->height() << '\n';
+            check(std::abs(step_editors->height() - (filled + 50)) <= 2.0);
+            check(std::abs(section->height() - step_editors->height()) <= 0.5);
+            check(c.uiSettings().contains("ui/editorsHeightSTEP") && !c.uiSettings().contains("ui/editorsHeight"));
+        }
+        if (scroll) scroll->setProperty("contentY", 0);
+        layout();
+        if (ctx.parser.isSet("screenshot")) {
+            QString path = ctx.parser.value("screenshot");
+            check(ctx.save_screenshot_to(path.left(path.size() - 4) + QStringLiteral("-step.png")));
+        }
+        check(click("viewALL"));
+        settle(50);
+        check(split && split->isVisible());
+        ctx.reached("window layout: STEP shows the step grid, the arrangement and the keyboard");
+    }
+
     // ------------------------------------------------- a bar widens
     check(click("viewSETTINGS"));
+    // Under the keyboard and a taller arrangement now: scrolled to, as by hand.
+    if (auto* scroll = ctx.named("editorScroll"), *chip = ctx.named("autoHideMixer"); scroll && chip) {
+        const double below = chip->mapToItem(scroll, QPointF(0, chip->height())).y() - scroll->height();
+        if (below > 0) scroll->setProperty("contentY", scroll->property("contentY").toDouble() + below + 8);
+        layout();
+    }
     check(click("autoHideMixer"));
+    if (auto* scroll = ctx.named("editorScroll")) scroll->setProperty("contentY", 0);
+    layout();
     check(flag(mixer, "docked") && mixer->width() == 250);
     auto* resizer = ctx.named("mixerResizer");
     check(resizer && resizer->isVisible());

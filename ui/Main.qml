@@ -1136,6 +1136,7 @@ ApplicationWindow {
                         objectName: "arrangementView"
                         Layout.row: panelDock.rowOf("arrangement")
                         focusHome: noteEntry
+                        heightOverride: panelDock.heightOf("arrangement")
                         storedHeaderWidth: root.uiNumber("ui/trackListWidth", defaultHeaderWidth)
                         onHeaderWidthPicked: width => appController.setUiSetting(
                             "ui/trackListWidth", width > 0 ? width : undefined)
@@ -1185,6 +1186,10 @@ ApplicationWindow {
                         editorOrder: root.ui["ui/stepEditorOrder"] !== undefined
                                      ? String(root.ui["ui/stepEditorOrder"]).split(",") : []
                         gridHeight: root.uiNumber("ui/gridHeight", 0)
+                        heightOverride: panelDock.heightOf("editors")
+                        stemRowHeight: root.uiNumber("ui/stemRowHeight", 0)
+                        onStemRowHeightPicked: height => appController.setUiSetting(
+                            "ui/stemRowHeight", height > 0 ? Math.round(height) : undefined)
                         onEditorOrderPicked: order => appController.setUiSetting("ui/stepEditorOrder", order.join(","))
                         onGridHeightPicked: height => appController.setUiSetting(
                             "ui/gridHeight", height > 0 ? Math.round(height) : undefined)
@@ -1226,16 +1231,24 @@ ApplicationWindow {
                     rowBase: 3
                     spacing: editorColumn.rowSpacing
                     order: root.ui["ui/editorOrder"] !== undefined ? String(root.ui["ui/editorOrder"]).split(",") : []
-                    heights: ({ "keyboard": root.uiNumber("ui/keyboardHeight", 0) })
+                    // The editors keep a height for ALL and one for each
+                    // view that focuses an editor: a grid sized alone is not
+                    // the size the grid, tracker and roll want together.
+                    readonly property string editorsHeightKey:
+                        "ui/editorsHeight" + (root.view === "ALL" ? "" : root.view)
+                    heights: ({ "keyboard": root.uiNumber("ui/keyboardHeight", 0),
+                                "arrangement": root.uiNumber("ui/arrangementHeight", 0),
+                                "editors": root.uiNumber(editorsHeightKey, 0) })
                     panels: ({
                         "arrangement": arrangementView, "editors": stepEditors,
                         "keyboard": keyboardPanel, "inspector": inspectorPanel,
                         "modulation": modulationPanel
                     })
-                    resizable: ["keyboard"]
+                    resizable: ["arrangement", "editors", "keyboard"]
                     onOrderPicked: order => appController.setUiSetting("ui/editorOrder", order.join(","))
                     onHeightPicked: (key, height) => appController.setUiSetting(
-                        "ui/" + key + "Height", height > 0 ? Math.round(height) : undefined)
+                        key === "editors" ? editorsHeightKey : "ui/" + key + "Height",
+                        height > 0 ? Math.round(height) : undefined)
                 }
             }
         }

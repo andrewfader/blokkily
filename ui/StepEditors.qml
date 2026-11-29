@@ -38,12 +38,25 @@ Item {
     property real gridHeight: 0
     signal editorOrderPicked(var order)
     signal gridHeightPicked(real height)
+    // The height the gap under the editors was dragged to (0: they fill the
+    // room the window has left), and the height of a track's row in the step
+    // grid's rack (0: as shipped), dragged by the gap under the rows.
+    property real heightOverride: 0
+    property real stemRowHeight: 0
+    signal stemRowHeightPicked(real height)
+    // What the areas showing need to stay usable.
+    readonly property real leastHeight:
+        (gridSection.visible ? gridSection.leastHeight : 0)
+        + (gridSection.visible && editorSplit.visible ? editorStack.rowSpacing : 0)
+        + (editorSplit.visible ? editorSplit.Layout.minimumHeight : 0)
     // A pitch written onto a step: the window writes and sounds it.
     signal noteWritten(int step, int key)
     signal octavePicked(int octave)
     // Laid out as the grid and the tracker/roll split always were: the one
     // that fills is the one the view focuses, and in KEYS neither is shown.
-    Layout.fillWidth: true; Layout.fillHeight: true
+    Layout.fillWidth: true; Layout.fillHeight: heightOverride <= 0
+    Layout.minimumHeight: leastHeight
+    Layout.preferredHeight: heightOverride > 0 ? Math.max(leastHeight, heightOverride) : -1
     objectName: "stepEditors"
     visible: view !== "KEYS" && view !== "LAUNCH" && view !== "VERSIONS" && view !== "NOTES"
              && view !== "SETTINGS"
@@ -63,9 +76,67 @@ Item {
         order: root.editorOrder
         heights: ({ "grid": root.gridHeight })
         panels: ({ "grid": gridSection, "split": editorSplit })
-        resizable: ["grid"]
+        // Alone (STEP) the grid has all of the editors' height, which the
+        // gap under the editors sizes.
+        resizable: root.view === "STEP" ? [] : ["grid"]
         onOrderPicked: order => root.editorOrderPicked(order)
         onHeightPicked: (key, height) => root.gridHeightPicked(height)
+    }
+
+    // The gap between the tracks' rows and the grid under them: dragged
+    // down, every row is taller (a double-click gives back the shipped rows).
+    Item {
+        id: rackSizer
+        objectName: "sizer_rack"
+        visible: gridSection.visible && stemRack.rows > 0
+        x: editorStack.x + gridSection.x
+        y: editorStack.y + gridSection.y + stepGrid.y - 6
+        width: gridSection.width; height: 7
+        z: 6
+        property bool sizing: false
+        property real dragged: 16
+        Rectangle {
+            anchors.centerIn: parent
+            width: 36; height: 3; radius: 1.5
+            color: rackArea.pressed ? Theme.acid : Theme.muted
+            opacity: rackArea.pressed ? 1 : rackArea.containsMouse ? 0.8 : 0.25
+        }
+        MouseArea {
+            id: rackArea
+            anchors.fill: parent
+            hoverEnabled: true
+            preventStealing: true
+            cursorShape: Qt.SizeVerCursor
+            property real pressY: 0
+            property real pressHeight: 16
+            property bool moved: false
+            // Measured from the editors: the gap moves with what it sizes.
+            function pointerY(mouse) { return mapToItem(root, mouse.x, mouse.y).y }
+            onPressed: function(mouse) {
+                pressY = pointerY(mouse)
+                pressHeight = stemRack.rowHeight
+                rackSizer.dragged = pressHeight
+                moved = false
+                rackSizer.sizing = true
+            }
+            onPositionChanged: function(mouse) {
+                if (!pressed) return
+                var delta = pointerY(mouse) - pressY
+                moved = moved || Math.abs(delta) >= 2
+                // The drag is shared by the rows above it.
+                if (moved) rackSizer.dragged = Math.max(16, Math.min(64,
+                    pressHeight + delta / Math.max(1, stemRack.rows)))
+            }
+            onReleased: {
+                var height = rackSizer.dragged
+                rackSizer.sizing = false
+                if (moved) root.stemRowHeightPicked(height > 16.5 ? height : 0)
+            }
+            onCanceled: rackSizer.sizing = false
+            onDoubleClicked: root.stemRowHeightPicked(0)
+        }
+        Accessible.role: Accessible.Separator
+        Accessible.name: "Size the step grid's track rows"
     }
 
     GridLayout {
@@ -83,9 +154,13 @@ Item {
         Layout.fillHeight: root.view === "STEP"
         // The detailed grid's 104, plus a row of the stem rack per track,
         // unless the gap under it was dragged to another height.
-        readonly property real wantedHeight: 104 + stemRack.implicitHeight + spacing
+        readonly property real wantedHeight: 104 + stemRack.shownHeight + spacing
+        // Every track's row and a grid tall enough to press: the section is
+        // never sized under that, however many tracks the song has.
+        readonly property real leastHeight: wantedHeight - 33
         readonly property real pickedHeight: editorDock.heightOf("grid")
-        Layout.preferredHeight: pickedHeight > 0 ? pickedHeight : wantedHeight
+        Layout.minimumHeight: leastHeight
+        Layout.preferredHeight: pickedHeight > 0 ? Math.max(leastHeight, pickedHeight) : wantedHeight
         Layout.maximumHeight: root.view === "STEP" || pickedHeight > 0 ? 100000 : wantedHeight
         spacing: 5
         visible: root.view === "ALL" || root.view === "STEP"
@@ -116,6 +191,14 @@ Item {
             // rack compete with the detailed grid for the section's room.
             Layout.fillHeight: false
             spacing: 3
+            // A row is 16 px as shipped, or the height the gap under the
+            // rows was dragged to.
+            readonly property int rows: patternModel.trackerHeads.length
+            readonly property real rowHeight: rackSizer.sizing ? rackSizer.dragged
+                : root.stemRowHeight > 0 ? Math.max(16, Math.min(64, root.stemRowHeight)) : 16
+            readonly property real shownHeight: rows * rowHeight + Math.max(0, rows - 1) * spacing
+            Layout.preferredHeight: shownHeight
+            Layout.minimumHeight: shownHeight
             Repeater {
                 model: patternModel.trackerHeads
                 RowLayout {
@@ -125,8 +208,8 @@ Item {
                     objectName: "stemRow" + index
                     Layout.fillWidth: true
                     Layout.fillHeight: false
-                    Layout.preferredHeight: 16
-                    Layout.maximumHeight: 16
+                    Layout.preferredHeight: stemRack.rowHeight
+                    Layout.maximumHeight: stemRack.rowHeight
                     spacing: 3
                     Rectangle {
                         objectName: "stemName" + rackRow.index
@@ -139,7 +222,8 @@ Item {
                             verticalAlignment: Text.AlignVCenter
                             text: (rackRow.modelData.selected ? "▸ " : "") + rackRow.modelData.name
                             color: rackRow.modelData.selected ? Theme.acid : Theme.ink
-                            font.pixelSize: 9; font.bold: true; elide: Text.ElideRight
+                            font.pixelSize: Math.min(12, 9 + (stemRack.rowHeight - 16) / 4)
+                            font.bold: true; elide: Text.ElideRight
                         }
                         TrackNameMouseArea {
                             track: rackRow.modelData.track
@@ -200,6 +284,7 @@ Item {
             id: stepGrid
             objectName: "stepGrid"
             Layout.fillWidth: true; Layout.fillHeight: true
+            Layout.minimumHeight: 48
             clip: true
             // One column per step of the open pattern: sixteen in 4/4,
             // fourteen for a 7/8 bar, or whatever its LEN says. The columns

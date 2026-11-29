@@ -467,12 +467,18 @@ the desktop's light or dark preference as it changes.
 The window's panels can be rearranged and sized. Each editor panel (the
 arrangement, the editors, the keyboard, the inspector and the modulators) has
 a grip of six dots in the margin to its left: drag it up or down to move the
-panel. Drag the gap under the keyboard to size it (double-click the gap for
-the height its keys want), and drag a bar's inner edge to widen it. Inside
+panel. Drag the gap under the arrangement, the editors or the keyboard to
+size that panel (the pointer becomes a sizing cursor over a gap; double-click
+it for the height the panel wants). An arrangement made shorter than its
+tracks scrolls with the wheel. Drag a bar's inner edge to widen it. Inside
 the editors, the step grid and the tracker-and-roll row have grips of their
 own (under the editors' grip) to swap their order, and the gap under the step
 grid sizes it: drag it down for a taller grid, up for more tracker and roll
-(double-click for the height it wants). A panel moved to the bottom is sized
+(double-click for the height it wants). The step grid never gets shorter
+than its track rows and a pressable grid, however many tracks the song has.
+The gap between the track rows and the grid makes every row taller. STEP
+shows the step grid without the tracker and the roll, with the arrangement
+and the keyboard, and keeps its own editors height. A panel moved to the bottom is sized
 by the gap above it instead, so the gap between two areas always sets where
 they meet. The
 layout is remembered; LAYOUT · RESET puts everything back. See

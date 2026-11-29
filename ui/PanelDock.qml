@@ -6,7 +6,8 @@ import QtQuick.Layouts
 // This lies over the column that holds them: each panel has a grip in the
 // margin to its left, dragged up or down to move the panel, and a panel that
 // can be sized has the gap under it, dragged to size it (a double-click gives
-// it back the height it wants). The column places each panel on the row
+// it back the height it wants). A panel that fills the room left over is sized
+// the same way: its panel stops filling while it has a height of its own. The column places each panel on the row
 // rowOf() names; the order and the heights are the window's, remembered by
 // whoever handles orderPicked and heightPicked.
 Item {
@@ -175,20 +176,27 @@ Item {
                 id: sizer
                 objectName: "sizer_" + handles.modelData
                 visible: handles.shown && dock.resizable.indexOf(handles.modelData) >= 0
-                         && !handles.panel.Layout.fillHeight
-                // A panel laid out last (moved under the others) is sized by
-                // the gap above it, which stays between it and its neighbour:
-                // dragging that gap down shrinks it, up grows it.
-                readonly property bool last: {
+                // Where the gap that sizes the panel is. "under": the gap
+                // below it. A panel laid out last (moved under the others)
+                // has no gap below: it is sized by the gap "above" it, which
+                // stays between it and its neighbour (dragging that gap down
+                // shrinks it, up grows it) - unless that gap sizes the
+                // neighbour, when its own bottom "edge" sizes it.
+                readonly property string place: {
                     void (dock.effectiveOrder)
                     void (handles.shown ? handles.panel.y : 0)
                     var keys = dock.shownKeys()
-                    return keys.length > 1 && keys.indexOf(handles.modelData) === keys.length - 1
+                    var at = keys.indexOf(handles.modelData)
+                    if (keys.length < 2 || at !== keys.length - 1) return "under"
+                    return dock.resizable.indexOf(keys[at - 1]) >= 0 ? "edge" : "above"
                 }
+                readonly property bool last: place === "above"
                 x: 0; width: dock.width
                 y: !handles.shown ? 0
-                   : (last ? handles.panel.y - dock.spacing : handles.panel.y + handles.panel.height)
-                height: dock.spacing
+                   : place === "above" ? handles.panel.y - dock.spacing
+                   : place === "edge" ? handles.panel.y + handles.panel.height - height
+                   : handles.panel.y + handles.panel.height
+                height: place === "edge" ? 6 : dock.spacing
                 Rectangle {
                     anchors.centerIn: parent
                     width: 36; height: 3; radius: 1.5
@@ -215,7 +223,9 @@ Item {
                         var delta = mapToItem(dock, mouse.x, mouse.y).y - pressY
                         if (sizer.last) delta = -delta
                         moved = moved || Math.abs(delta) >= 2
-                        if (moved) sizing.height = Math.max(40, sizing.height0 + delta)
+                        // Never smaller than the panel can be used at.
+                        var least = Math.max(40, handles.panel.Layout.minimumHeight)
+                        if (moved) sizing.height = Math.max(least, sizing.height0 + delta)
                     }
                     // Only a drag sizes: a click, or a double-click's
                     // presses, leave the height as it was.

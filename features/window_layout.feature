@@ -7,8 +7,9 @@ Feature: The window's bars auto-hide, and its panels move and size
   press that began in it is held, and while a menu is open. At first they auto-hide at
   any width; DOCK · WHEN WIDE in SETTINGS lets a window with room
   for both bars beside the editors dock them. The editors' panels move
-  by the grip in the margin to their left, the keyboard is sized by the gap
-  under it, and a bar is widened by its inner edge. All of it is remembered,
+  by the grip in the margin to their left, the arrangement, the editors and
+  the keyboard are each sized by the gap under them, the step grid's track
+  rows by the gap under those, and a bar is widened by its inner edge. All of it is remembered,
   and RESET in SETTINGS puts it back. The window is dark as it ships, light
   when THEME says so, or as the desktop is.
 
@@ -54,6 +55,18 @@ Feature: The window's bars auto-hide, and its panels move and size
     When the step grid's grip is dragged under the tracker and the roll
     Then the tracker and the roll are laid out first, the step grid under them, and the order is remembered
     And the step grid is still sized, by the gap above it now: dragging it down makes the grid shorter
+    Given a song of twelve tracks, with the step grid sized as above
+    Then every track's row of the step grid is on screen, and the grid under the rows is still tall enough to press
+    When the gap between the tracks' rows and the grid is dragged down
+    Then every row is taller, the height is remembered, and a double-click gives back the rows as shipped
+    When the gap under the editors is dragged down
+    Then the editors are taller by as much, and a double-click lets them fill the window again
+    When the gap under the arrangement is dragged up
+    Then the arrangement is shorter by as much and its tracks scroll, and a double-click gives every track its lane again
+    And each of these gaps, and the track list's edge, shows a sizing cursor under the pointer
+    When STEP is chosen
+    Then the step grid is shown without the tracker and the roll, with the arrangement and the keyboard
+    And the editors sized here keep a height of their own for STEP
     When the docked mixer's inner edge is dragged
     Then the mixer is wider by as much and the width is remembered
     When RESET is pressed in SETTINGS
