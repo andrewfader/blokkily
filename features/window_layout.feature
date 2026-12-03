@@ -49,6 +49,11 @@ Feature: The window's bars auto-hide, and its panels move and size
     Then the keyboard is laid out first, the arrangement follows it, and the order is remembered
     When the gap under the keyboard is dragged down
     Then the keyboard is taller by as much, and a double-click gives it back the height its keys want
+    When the edge under the step grid's track list is dragged up
+    Then the pointer over it shows the up-and-down arrows, the track list alone is shorter by as much and scrolls, and the height is remembered
+    When it is dragged down past its rows
+    Then the track list is bigger by as much, every row taller and none scrolled, the detailed grid keeps its height, and the height is remembered
+    And the rows stop at 48 px each, and a double-click gives back 16 px rows
     When the gap under the step grid is dragged down
     Then the step grid is taller by as much and the tracker and roll have the rest, and the height is remembered
     When the step grid's grip is dragged under the tracker and the roll

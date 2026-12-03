@@ -5,6 +5,7 @@
 #include "verify/harness.hpp"
 
 #include <QCoreApplication>
+#include <QWheelEvent>
 #include <QMetaObject>
 
 #include <algorithm>
@@ -315,6 +316,110 @@ void run_track_list(VerifyContext& ctx) {
     c.togglePlayback();
     (void)ctx.pump();
     ctx.reached("track names in the step grid, tracker, mixer and launcher share M and the track menu");
+
+    // ------------------------------------ the bottom edge sizes the lanes
+    {
+        check(window->setProperty("view", "ALL"));
+        while (song.trackCount() < 8) song.addTrack();
+        layout();
+        auto* frame = ctx.named("arrangement");
+        auto* edge = ctx.named("arrangeLanesSizer");
+        auto* area = ctx.named("arrangeLanesSizeArea");
+        auto* lanes = ctx.named("arrangeScroll");
+        check(frame && VerifyContext::usable(edge, 200, 5) && area && lanes);
+        if (frame && edge && area && lanes) {
+            // The pointer over it reaches the edge, whose cursor is the up-and-down arrows (offscreen
+            // the window's own cursor is not moved by a synthetic hover, for any edge).
+            ctx.mouse_at(edge, centre(edge), QEvent::MouseMove, Qt::NoButton, Qt::NoButton);
+            layout();
+            check(area->property("containsMouse").toBool() && area->cursor().shape() == Qt::SizeVerCursor);
+            const double full = frame->height();
+            check(full >= 8 * 24 && !lanes->property("tallerThanView").toBool());
+            const auto drag_y = [&](double dy) {
+                auto* scene = window->contentItem();
+                const QPointF from = edge->mapToScene(centre(edge));
+                ctx.mouse_at(scene, from, QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton);
+                for (int step = 1; step <= 10; ++step) {
+                    ctx.mouse_at(scene, from + QPointF(0, dy * step / 10.0), QEvent::MouseMove, Qt::NoButton,
+                                 Qt::LeftButton);
+                    layout();
+                }
+                ctx.mouse_at(scene, from + QPointF(0, dy), QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton);
+                layout();
+            };
+            drag_y(-96);
+            std::cerr << "lanes " << full << " -> " << frame->height() << '\n';
+            if (std::abs(frame->height() - (full - 96)) > 1.0)
+                std::cerr << "REGRESSION: the arrangement's bottom edge did not size its lanes\n";
+            check(std::abs(frame->height() - (full - 96)) <= 1.0);
+            check(std::abs(c.uiSettings().value("ui/arrangeHeight").toDouble() - (full - 96)) <= 1.0);
+            // Shorter than its lanes, the wheel scrolls the last lane into view.
+            check(lanes->property("tallerThanView").toBool());
+            auto* last = header(song.trackCount() - 1);
+            check(last != nullptr);
+            const auto inside = [&] {
+                if (last == nullptr) return false;
+                const double top = last->mapToItem(lanes, QPointF(0, 0)).y();
+                return top >= -0.5 && top + last->height() <= lanes->height() + 0.5;
+            };
+            check(!inside());
+            {
+                const QPointF at = lanes->mapToScene(QPointF(lanes->width() / 2, lanes->height() / 2));
+                QWheelEvent wheel(at, window->mapToGlobal(at), QPoint(), QPoint(0, -480), Qt::NoButton,
+                                  Qt::NoModifier, Qt::NoScrollPhase, false);
+                QCoreApplication::sendEvent(window, &wheel);
+                layout();
+            }
+            check(lanes->property("contentY").toDouble() > 0 && inside());
+            // Dragged down past every lane, the lanes are taller: the names and the clips grow
+            // with them, and nothing scrolls.
+            const int tracks = song.trackCount();
+            drag_y(96 + 80);
+            std::cerr << "lanes dragged down: " << frame->height() << " header " << (header(0) ? header(0)->height() : -1)
+                      << " clip " << (bar(1) ? bar(1)->height() : -1) << '\n';
+            if (std::abs(frame->height() - (full + 80)) > 1.0)
+                std::cerr << "REGRESSION: dragging the arrangement's edge down did not make the lanes bigger\n";
+            check(std::abs(frame->height() - (full + 80)) <= 1.0);
+            check(header(0) && std::abs(header(0)->height() - (22 + 80.0 / tracks)) <= 1.0);
+            check(bar(1) && std::abs(bar(1)->height() - header(0)->height()) <= 1.0);
+            check(!lanes->property("tallerThanView").toBool() && lanes->property("contentY").toDouble() == 0);
+            check(std::abs(c.uiSettings().value("ui/arrangeHeight").toDouble() - (full + 80)) <= 1.0);
+            check(inside());
+            if (ctx.parser.isSet("screenshot")) {
+                const QString path = ctx.parser.value("screenshot");
+                check(ctx.save_screenshot_to(path.left(path.size() - 4) + QStringLiteral("-lanes-tall.png")));
+            }
+            // Far down, the lanes stop at 96 px each.
+            drag_y(3000);
+            check(header(0) && std::abs(header(0)->height() - 96) <= 1.0);
+            // That tall, the edge is under the window's bottom: the column is scrolled to it, as
+            // it would be by hand.
+            auto* column = ctx.named("editorScroll");
+            if (column != nullptr) {
+                const double below = edge->mapToItem(column, QPointF(0, edge->height())).y() - column->height();
+                if (below > 0)
+                    column->setProperty("contentY", column->property("contentY").toDouble() + below + 20);
+                layout();
+            }
+            const QPointF middle = centre(edge);
+            ctx.mouse_at(edge, middle, QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton);
+            ctx.mouse_at(edge, middle, QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton);
+            ctx.mouse_at(edge, middle, QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton);
+            ctx.mouse_at(edge, middle, QEvent::MouseButtonDblClick, Qt::LeftButton, Qt::LeftButton);
+            ctx.mouse_at(edge, middle, QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton);
+            layout();
+            check(std::abs(frame->height() - full) <= 0.5 && !c.uiSettings().contains("ui/arrangeHeight"));
+            check(header(0) && std::abs(header(0)->height() - 22) <= 0.5);
+            if (column != nullptr) column->setProperty("contentY", 0.0);
+            layout();
+            drag_y(-96);
+            if (ctx.parser.isSet("screenshot")) {
+                const QString path = ctx.parser.value("screenshot");
+                check(ctx.save_screenshot_to(path.left(path.size() - 4) + QStringLiteral("-lanes.png")));
+            }
+        }
+    }
+    ctx.reached("track list: the arrangement's bottom edge makes its lanes shorter, scrolled, or taller");
 
     ctx.finish("track list sized by its edge, muted by M and by its menu");
 }

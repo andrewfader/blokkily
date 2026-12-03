@@ -30,6 +30,10 @@ ColumnLayout {
         headerSizer.sizing ? headerSizer.dragged : storedHeaderWidth))
     // The edge was let go at a width; 0 asks for the width it ships with.
     signal headerWidthPicked(real width)
+    // The lanes' frame: the height the window remembers (0: every lane), and
+    // the height its bottom edge was let go at (0: every lane again).
+    property real storedLanesHeight: 0
+    signal lanesHeightPicked(real height)
     onHeaderWidthChanged: Qt.callLater(root.keepScrollInside)
     function keepScrollInside() {
         arrangeScroll.contentX = Math.max(0, Math.min(arrangementRows.width - arrangeScroll.width,
@@ -115,7 +119,10 @@ ColumnLayout {
     property int dragTrack: -1
     property int dropTrack: -1
     // A track's row and the gap under it.
-    readonly property real trackPitch: 24
+    readonly property real trackPitch: laneHeight + 2
+    // A lane's height: 22, or taller when the frame's bottom edge was dragged
+    // past every lane, the room shared out among them up to 96 each.
+    readonly property real laneHeight: arrangementFrame.laneHeight
     // Where the keyboard goes back to after a click on the timeline.
     property Item focusHome: null
     // Naming and the context menus belong to the window, which owns them.
@@ -206,13 +213,31 @@ ColumnLayout {
     LoopControls { objectName: "loopControls" }
 
     Rectangle {
+        id: arrangementFrame
         objectName: "arrangement"
         Layout.fillWidth: true
         // One lane per track plus the frame, so the timeline
         // takes only the room it needs and the editors keep
         // the rest of the window.
-        Layout.preferredHeight: 28 + 42 + Math.max(1, songModel.trackCount) * 24 + 52
-                                + (arrangeScroll.contentWidth > arrangeScroll.width + 1 ? 8 : 0)
+        // The edge under it sizes it (features/track_list.feature): shorter
+        // than its lanes, they scroll up and down under the wheel.
+        readonly property real hBar: arrangeScroll.contentWidth > arrangeScroll.width + 1 ? 8 : 0
+        readonly property int lanes: Math.max(1, songModel.trackCount)
+        // Every lane at 22 px, and at the most each takes.
+        readonly property real naturalHeight: 28 + 42 + lanes * 24 + 52 + hBar
+        readonly property real mostHeight: naturalHeight + lanes * (96 - 22)
+        // The ruler, the tempo lane and a lane at least.
+        readonly property real leastHeight: Math.min(naturalHeight, 28 + 42 + 24 + 10 + hBar)
+        readonly property real picked: lanesSizer.sizing ? lanesSizer.dragged : root.storedLanesHeight
+        readonly property real shownHeight: picked > 0
+            ? Math.max(leastHeight, Math.min(mostHeight, picked)) : naturalHeight
+        // Taller than every lane: the lanes share the room. Shorter: they
+        // keep 22 px and scroll.
+        readonly property real laneHeight: shownHeight > naturalHeight
+            ? 22 + (shownHeight - naturalHeight) / lanes : 22
+        // As tall as every lane at the height they are drawn.
+        readonly property real fullHeight: naturalHeight + lanes * (laneHeight - 22)
+        Layout.preferredHeight: shownHeight
         radius: 6; color: Theme.panel; border.color: Theme.line; clip: true
 
         Flickable {
@@ -224,8 +249,28 @@ ColumnLayout {
             // clips, the tempo points and the automation under it.
             interactive: false
             contentWidth: arrangementRows.width
-            contentHeight: height
+            contentHeight: arrangementRows.height
             boundsBehavior: Flickable.StopAtBounds
+            readonly property bool tallerThanView: contentHeight > height + 0.5
+            onTallerThanViewChanged: if (!tallerThanView) contentY = 0
+            onHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight - height))
+            ScrollBar.vertical: ScrollBar {
+                objectName: "arrangeVScrollBar"
+                policy: arrangeScroll.tallerThanView ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                width: 6
+            }
+            // The plain wheel scrolls the lanes up and down when the frame
+            // was sized shorter than them, and otherwise is the column's.
+            WheelHandler {
+                objectName: "arrangeVWheel"
+                enabled: arrangeScroll.tallerThanView
+                acceptedModifiers: Qt.NoModifier
+                onWheel: function(event) {
+                    arrangeScroll.contentY = Math.max(0, Math.min(
+                        arrangeScroll.contentHeight - arrangeScroll.height,
+                        arrangeScroll.contentY - event.angleDelta.y))
+                }
+            }
             ScrollBar.horizontal: ScrollBar {
                 objectName: "arrangeScrollBar"
                 policy: arrangeScroll.contentWidth > arrangeScroll.width + 1
@@ -277,7 +322,8 @@ ColumnLayout {
             objectName: "arrangementRows"
             width: root.headerWidth + root.barGap + root.laneRoom
                    + Math.max(0, songModel.bars - 1) * root.barGap
-            height: arrangeScroll.height
+            // As tall as every lane: the frame shows them all, or scrolls.
+            height: arrangementFrame.fullHeight - 10 - arrangementFrame.hBar
             spacing: 2
 
             // A ruler over the bars, so the playhead is something
@@ -409,11 +455,11 @@ ColumnLayout {
                                                 ? songModel.lanes[index] : []
                     objectName: "arrangeRow" + index
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 22
+                    Layout.preferredHeight: root.laneHeight
                     spacing: 2
 
                     Rectangle {
-                        Layout.preferredWidth: root.headerWidth; Layout.preferredHeight: 22
+                        Layout.preferredWidth: root.headerWidth; Layout.preferredHeight: root.laneHeight
                         z: 2; transform: Translate { x: arrangeScroll.contentX }
                         radius: 3
                         color: track.selected ? Theme.raised : Theme.panel
@@ -538,7 +584,7 @@ ColumnLayout {
                             // it yet: an outline, still ready to play.
                             property bool hollow: filled && cell.empty
                             Layout.preferredWidth: root.barWidth(index)
-                            Layout.preferredHeight: 22
+                            Layout.preferredHeight: root.laneHeight
                             radius: 3
                             readonly property bool atPlayhead: transport.bar === index
                             // Where the clip being dragged would land.
@@ -798,6 +844,7 @@ ColumnLayout {
             anchors.fill: arrangementRows
             rows: arrangementRows
             cellsX: root.headerWidth + root.barGap
+            rowPitch: root.trackPitch
         }
         }
 
@@ -847,6 +894,70 @@ ColumnLayout {
             Accessible.role: Accessible.Separator
             Accessible.name: "Size the track list"
         }
+
+        // The frame's bottom edge: dragged up, the lanes scroll in a shorter
+        // frame; down, they grow taller; a double-click gives back 22 px lanes. It lies
+        // over the frame's bottom margin, so it takes no room of its own.
+        Item {
+            id: lanesEdge
+            objectName: "arrangeLanesSizer"
+            anchors.left: parent.left; anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 6
+            z: 21
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width; height: 2
+                color: Theme.acid
+                opacity: lanesSizer.pressed ? 1 : lanesSizer.containsMouse ? 0.7 : 0
+            }
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 1
+                width: 44; height: 3; radius: 1.5
+                color: lanesSizer.pressed || lanesSizer.containsMouse ? Theme.acid : Theme.muted
+                opacity: lanesSizer.pressed ? 1 : lanesSizer.containsMouse ? 0.9 : 0.5
+            }
+            MouseArea {
+                id: lanesSizer
+                objectName: "arrangeLanesSizeArea"
+                anchors.fill: parent
+                anchors.topMargin: -2; anchors.bottomMargin: -2
+                hoverEnabled: true
+                preventStealing: true
+                cursorShape: Qt.SizeVerCursor
+                property bool sizing: false
+                property bool moved: false
+                property real dragged: 0
+                property real pressY: 0
+                property real pressHeight: 0
+                onPressed: function(mouse) {
+                    pressY = mapToItem(root, mouse.x, mouse.y).y
+                    pressHeight = arrangementFrame.height
+                    dragged = pressHeight
+                    moved = false
+                    sizing = true
+                }
+                onPositionChanged: function(mouse) {
+                    if (!sizing) return
+                    const delta = mapToItem(root, mouse.x, mouse.y).y - pressY
+                    moved = moved || Math.abs(delta) >= 2
+                    if (moved) dragged = Math.max(arrangementFrame.leastHeight,
+                                                  Math.min(arrangementFrame.mostHeight, pressHeight + delta))
+                }
+                onReleased: {
+                    const height = arrangementFrame.height
+                    sizing = false
+                    if (moved) root.lanesHeightPicked(Math.abs(height - arrangementFrame.naturalHeight) < 0.5
+                                                      ? 0 : Math.round(height))
+                }
+                onCanceled: sizing = false
+                onDoubleClicked: root.lanesHeightPicked(0)
+            }
+            Accessible.role: Accessible.Separator
+            Accessible.name: "Size the arrangement's lanes"
+        }
+
     }
 
     MeterMenu {

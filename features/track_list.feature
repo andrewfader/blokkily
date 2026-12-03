@@ -67,3 +67,14 @@ Feature: The arrangement's track list is sized by hand, and mutes from the keybo
       | tracker        |
       | mixer          |
       | scene launcher |
+
+  # bdd_track_list
+  Scenario: The arrangement's bottom edge sizes its lanes
+    Given a song with eight tracks, every lane shown
+    When the pointer rests on the arrangement's bottom edge
+    Then it shows the up-and-down arrows
+    When the edge is dragged 96 px up
+    Then the arrangement is 96 px shorter, the height is remembered, and the wheel scrolls the last lane into view
+    When the edge is dragged down past every lane
+    Then the arrangement is bigger by as much, every lane, name and clip taller, nothing scrolled, and the height is remembered
+    And the lanes stop at 96 px each, and a double-click on the edge gives back 22 px lanes

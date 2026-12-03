@@ -1139,6 +1139,9 @@ ApplicationWindow {
                         storedHeaderWidth: root.uiNumber("ui/trackListWidth", defaultHeaderWidth)
                         onHeaderWidthPicked: width => appController.setUiSetting(
                             "ui/trackListWidth", width > 0 ? width : undefined)
+                        storedLanesHeight: root.uiNumber("ui/arrangeHeight", 0)
+                        onLanesHeightPicked: height => appController.setUiSetting(
+                            "ui/arrangeHeight", height > 0 ? height : undefined)
                         onRenameRequested: (kind, index, name) => renamePopup.ask(kind, index, name)
                         onPatternMenuRequested: (index, name) => {
                             patternMenu.target = index
@@ -1188,6 +1191,9 @@ ApplicationWindow {
                         onEditorOrderPicked: order => appController.setUiSetting("ui/stepEditorOrder", order.join(","))
                         onGridHeightPicked: height => appController.setUiSetting(
                             "ui/gridHeight", height > 0 ? Math.round(height) : undefined)
+                        stemRackHeight: root.uiNumber("ui/stemRackHeight", 0)
+                        onStemRackHeightPicked: height => appController.setUiSetting(
+                            "ui/stemRackHeight", height > 0 ? Math.round(height) : undefined)
                         onNoteWritten: (step, key) => root.writeNote(step, key)
                         onOctavePicked: octave => root.entryOctave = octave
                     }

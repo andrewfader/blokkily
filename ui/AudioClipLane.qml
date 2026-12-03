@@ -24,7 +24,8 @@ Item {
     // spacing of each row: the arrangement says where that is.
     property real cellsX: 66
     readonly property real cellsWidth: Math.max(1, width - cellsX)
-    readonly property real rowPitch: 24
+    // A row and the gap under it: the arrangement's, which its bottom edge sizes.
+    property real rowPitch: 24
     // Sixteenths: where a dragged clip or a trimmed edge lands.
     readonly property real snapTicks: 120
     readonly property var layout: songModel.barLayout

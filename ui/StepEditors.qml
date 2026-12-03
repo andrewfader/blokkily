@@ -38,6 +38,15 @@ Item {
     property real gridHeight: 0
     signal editorOrderPicked(var order)
     signal gridHeightPicked(real height)
+    // The track list's height in the step grid (0: all its rows).
+    property real stemRackHeight: 0
+    signal stemRackHeightPicked(real height)
+    QtObject {
+        id: rackSizing
+        property bool active: false
+        property real height: 0
+        property real height0: 0
+    }
     // A pitch written onto a step: the window writes and sounds it.
     signal noteWritten(int step, int key)
     signal octavePicked(int octave)
@@ -83,7 +92,8 @@ Item {
         Layout.fillHeight: root.view === "STEP"
         // The detailed grid's 104, plus a row of the stem rack per track,
         // unless the gap under it was dragged to another height.
-        readonly property real wantedHeight: 104 + stemRack.implicitHeight + spacing
+        readonly property real wantedHeight: 104 + stemRackBox.shownHeight + spacing
+            + (stemRackSizer.visible ? stemRackSizer.Layout.preferredHeight + spacing : 0)
         readonly property real pickedHeight: editorDock.heightOf("grid")
         Layout.preferredHeight: pickedHeight > 0 ? pickedHeight : wantedHeight
         Layout.maximumHeight: root.view === "STEP" || pickedHeight > 0 ? 100000 : wantedHeight
@@ -108,13 +118,40 @@ Item {
         // The stem rack: every stem's part of the open pattern, one row each,
         // as a channel rack shows it. The name picks the stem the editors
         // below show; a step toggles on that stem's own part.
+        // The rack's own box: as tall as its rows, unless the edge under it
+        // was dragged to another height; shorter than its rows, it scrolls.
+        Flickable {
+            id: stemRackBox
+            objectName: "stemRackBox"
+            Layout.fillWidth: true
+            Layout.fillHeight: false
+            // Every row at 16 px, and at the most each takes (48).
+            readonly property int rows: Math.max(1, patternModel.trackerHeads.length)
+            readonly property real naturalHeight: rows * 16 + (rows - 1) * 3
+            readonly property real mostHeight: naturalHeight + rows * (48 - 16)
+            readonly property real picked: rackSizing.active ? rackSizing.height : root.stemRackHeight
+            // One row at least. Taller than every row, the rows share the
+            // room; shorter, they keep 16 px and scroll.
+            readonly property real shownHeight: picked > 0
+                ? Math.max(16, Math.min(mostHeight, picked)) : naturalHeight
+            readonly property real rowHeight: shownHeight > naturalHeight
+                ? 16 + (shownHeight - naturalHeight) / rows : 16
+            Layout.preferredHeight: shownHeight
+            Layout.maximumHeight: shownHeight
+            Layout.minimumHeight: shownHeight
+            contentWidth: width
+            contentHeight: stemRack.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: contentHeight > height + 0.5
+            ScrollBar.vertical: ScrollBar {
+                objectName: "stemRackScroll"
+                policy: stemRackBox.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+            }
         ColumnLayout {
             id: stemRack
             objectName: "stemRack"
-            Layout.fillWidth: true
-            // Its rows fill their own height, which would otherwise make the
-            // rack compete with the detailed grid for the section's room.
-            Layout.fillHeight: false
+            width: stemRackBox.width - (stemRackBox.interactive ? 10 : 0)
             spacing: 3
             Repeater {
                 model: patternModel.trackerHeads
@@ -125,8 +162,8 @@ Item {
                     objectName: "stemRow" + index
                     Layout.fillWidth: true
                     Layout.fillHeight: false
-                    Layout.preferredHeight: 16
-                    Layout.maximumHeight: 16
+                    Layout.preferredHeight: stemRackBox.rowHeight
+                    Layout.maximumHeight: stemRackBox.rowHeight
                     spacing: 3
                     Rectangle {
                         objectName: "stemName" + rackRow.index
@@ -195,6 +232,66 @@ Item {
                     }
                 }
             }
+        }
+        }
+        // The edge under the rack: dragged, it sizes the rack alone, up to
+        // scroll fewer rows, down for taller ones; a double-click gives back
+        // 16 px rows.
+        Item {
+            id: stemRackSizer
+            objectName: "stemRackSizer"
+            Layout.fillWidth: true
+            Layout.preferredHeight: 9
+            Layout.maximumHeight: 9
+            visible: patternModel.trackerHeads.length > 0
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width; height: 1
+                color: rackSizeArea.pressed || rackSizeArea.containsMouse ? Theme.acid : Theme.line
+                opacity: rackSizeArea.pressed ? 1 : rackSizeArea.containsMouse ? 0.7 : 0.6
+            }
+            Rectangle {
+                anchors.centerIn: parent
+                width: 44; height: 5; radius: 2.5
+                color: rackSizeArea.pressed || rackSizeArea.containsMouse ? Theme.acid : Theme.muted
+                opacity: rackSizeArea.pressed ? 1 : rackSizeArea.containsMouse ? 0.9 : 0.5
+            }
+            MouseArea {
+                id: rackSizeArea
+                objectName: "stemRackSizeArea"
+                anchors.fill: parent
+                anchors.topMargin: -2; anchors.bottomMargin: -2
+                hoverEnabled: true
+                preventStealing: true
+                cursorShape: Qt.SizeVerCursor
+                property real pressY: 0
+                property bool moved: false
+                onPressed: function(mouse) {
+                    pressY = mapToItem(root, mouse.x, mouse.y).y
+                    moved = false
+                    rackSizing.height0 = stemRackBox.shownHeight
+                    rackSizing.height = stemRackBox.shownHeight
+                    rackSizing.active = true
+                }
+                onPositionChanged: function(mouse) {
+                    if (!pressed) return
+                    const delta = mapToItem(root, mouse.x, mouse.y).y - pressY
+                    moved = moved || Math.abs(delta) >= 2
+                    if (moved) rackSizing.height = Math.max(16, Math.min(stemRackBox.mostHeight,
+                                                                         rackSizing.height0 + delta))
+                }
+                // Only a drag sizes: a click, or a double-click's presses,
+                // leave the height as it was.
+                onReleased: {
+                    const height = rackSizing.height
+                    rackSizing.active = false
+                    if (moved) root.stemRackHeightPicked(Math.abs(height - stemRackBox.naturalHeight) < 0.5 ? 0 : height)
+                }
+                onCanceled: rackSizing.active = false
+                onDoubleClicked: root.stemRackHeightPicked(0)
+            }
+            Accessible.role: Accessible.Separator
+            Accessible.name: "Size the track list"
         }
         Item {
             id: stepGrid

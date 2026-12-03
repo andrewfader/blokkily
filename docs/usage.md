@@ -153,6 +153,7 @@ per bar. Patterns can have different lengths.
 | Click a clip, then Ctrl+C | Copy it; Ctrl+V pastes it at the playhead's bar on the selected track, as that track's part of the pattern |
 | Drag a track's name up or down | Move the track there (also Move up / Move down in its menu) |
 | Drag the right edge of the track names | Size the list, remembered; double-click the edge for its first width |
+| Drag the arrangement's bottom edge | Down makes every lane taller; up makes the frame shorter and the wheel scrolls the lanes. Remembered; double-click the edge for the lanes' first height |
 | Click a track's name, then M | Mute or unmute it; M again brings it back. Any other note typed, step moved or click elsewhere makes M a note again |
 | Right-click a track's name | Its menu, with Mute first |
 | Click M beside an arrangement track's name | Toggle mute for that track while keeping the current selection |
@@ -474,7 +475,10 @@ own (under the editors' grip) to swap their order, and the gap under the step
 grid sizes it: drag it down for a taller grid, up for more tracker and roll
 (double-click for the height it wants). A panel moved to the bottom is sized
 by the gap above it instead, so the gap between two areas always sets where
-they meet. The
+they meet. The step grid's track list has an edge of its own under it: drag
+it down to make every track's row taller, or up to show fewer (the list then
+scrolls); the grid keeps its height. Double-click it for the rows' first
+height. The
 layout is remembered; LAYOUT · RESET puts everything back. See
 [the settings scenarios](../features/audio_settings.feature) and
 [the layout scenarios](../features/window_layout.feature).

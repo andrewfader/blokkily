@@ -249,6 +249,88 @@ void run_window_layout(VerifyContext& ctx) {
         check(editors && grid_section && split && grid_grip && grid_grip->isVisible() &&
               grid_sizer && grid_sizer->isVisible());
         check(VerifyContext::usable(grid_grip, 8, 16) && VerifyContext::usable(grid_sizer, 200, 8));
+        // The track list in the step grid sizes alone, by the edge under it.
+        {
+            while (ctx.song.trackCount() < 6) ctx.song.addTrack();
+            settle(50);
+            auto* box = ctx.named("stemRackBox");
+            auto* rack_sizer = ctx.named("stemRackSizer");
+            auto* rack_area = ctx.named("stemRackSizeArea");
+            auto* detail = ctx.named("stepGrid");
+            check(box && rack_sizer && rack_area && detail && grid_section);
+            check(VerifyContext::usable(rack_sizer, 200, 8));
+            if (box && rack_sizer && rack_area && detail && grid_section) {
+                // The pointer over the edge reaches its area, whose cursor is the up-and-down
+                // arrows. (Offscreen, the window's own cursor is not updated by a synthetic hover,
+                // for any sizer, so the item that sets it is what is checked.)
+                hover(rack_sizer);
+                check(rack_area->property("containsMouse").toBool());
+                check(rack_area->cursor().shape() == Qt::SizeVerCursor);
+                const double full = box->height();
+                const double section = grid_section->height();
+                const double detail_h = detail->height();
+                const double rows_h = box->property("contentHeight").toDouble();
+                std::cerr << "track list " << full << " of " << rows_h << " section " << section << '\n';
+                check(full >= 6 * 16 && std::abs(full - rows_h) <= 0.5);
+                drag(rack_sizer, QPointF(0, -50));
+                settle(50);
+                std::cerr << "track list dragged up: " << box->height() << " section " << grid_section->height()
+                          << " detail " << detail->height() << '\n';
+                if (std::abs(box->height() - (full - 50)) > 2.0)
+                    std::cerr << "REGRESSION: the edge under the track list did not size it\n";
+                check(std::abs(box->height() - (full - 50)) <= 2.0);
+                // Only the list: the detailed grid keeps its height, the section gives up the rest.
+                check(std::abs(detail->height() - detail_h) <= 1.0);
+                check(std::abs(grid_section->height() - (section - 50)) <= 2.0);
+                check(std::abs(c.uiSettings().value("ui/stemRackHeight").toDouble() - (full - 50)) <= 2.0);
+                if (ctx.parser.isSet("screenshot")) {
+                    const QString path = ctx.parser.value("screenshot");
+                    check(ctx.save_screenshot_to(path.left(path.size() - 4) + QStringLiteral("-rack.png")));
+                }
+                // Shorter than its rows, it scrolls to the last of them.
+                check(box->property("interactive").toBool());
+                box->setProperty("contentY", rows_h - box->height());
+                layout();
+                auto* last = ctx.named(QStringLiteral("stemRow%1").arg(ctx.song.trackCount() - 1));
+                check(last != nullptr && last->mapToItem(box, QPointF(0, 0)).y() >= -0.5 &&
+                      last->mapToItem(box, QPointF(0, last->height())).y() <= box->height() + 0.5);
+                box->setProperty("contentY", 0);
+                // Dragged down past its rows, the list is bigger: every row is taller, nothing
+                // scrolls, and the detailed grid still keeps its height.
+                const int rows = ctx.song.trackCount();
+                auto* first = ctx.named(QStringLiteral("stemRow0"));
+                drag(rack_sizer, QPointF(0, 50 + 60));
+                settle(50);
+                std::cerr << "track list dragged down: " << box->height() << " row " << (first ? first->height() : -1)
+                          << " detail " << detail->height() << '\n';
+                if (std::abs(box->height() - (full + 60)) > 2.0)
+                    std::cerr << "REGRESSION: dragging the track list's edge down did not make it bigger\n";
+                check(std::abs(box->height() - (full + 60)) <= 2.0);
+                check(first != nullptr && std::abs(first->height() - (16 + 60.0 / rows)) <= 1.0);
+                check(!box->property("interactive").toBool());
+                check(std::abs(detail->height() - detail_h) <= 1.0);
+                check(std::abs(c.uiSettings().value("ui/stemRackHeight").toDouble() - (full + 60)) <= 2.0);
+                if (ctx.parser.isSet("screenshot")) {
+                    const QString path = ctx.parser.value("screenshot");
+                    check(ctx.save_screenshot_to(path.left(path.size() - 4) + QStringLiteral("-rack-tall.png")));
+                }
+                // Far down, the rows stop at 48 px each.
+                drag(rack_sizer, QPointF(0, 1000));
+                settle(50);
+                check(first != nullptr && std::abs(first->height() - 48) <= 1.0);
+                check(std::abs(box->height() - (full + rows * 32)) <= 2.0);
+                // A double-click gives back 16 px rows, every one shown.
+                const QPointF mid = centre(rack_sizer);
+                ctx.click_at(rack_sizer, mid, Qt::LeftButton);
+                ctx.mouse_at(rack_sizer, mid, QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton);
+                ctx.mouse_at(rack_sizer, mid, QEvent::MouseButtonDblClick, Qt::LeftButton, Qt::LeftButton);
+                ctx.mouse_at(rack_sizer, mid, QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton);
+                settle(50);
+                check(std::abs(box->height() - full) <= 0.5 && !c.uiSettings().contains("ui/stemRackHeight"));
+                check(first != nullptr && std::abs(first->height() - 16) <= 0.5);
+            }
+            ctx.reached("window layout: the edge under the step grid's track list makes the list alone shorter or bigger");
+        }
         if (grid_section && split && grid_grip && grid_sizer) {
             check(grid_section->y() < split->y());
             const double natural = grid_section->height();
