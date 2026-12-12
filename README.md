@@ -60,6 +60,29 @@ The verification tests need a SoundFont. CMake looks for `basic.sf2`,
 `-DBLOKKILY_TEST_SF2=/path/to/bank.sf2`. They also need `ffmpeg` on `PATH`
 to check the scope video export, and configuring fails without it.
 
+On Arch Linux, install the dependencies with:
+
+```sh
+sudo pacman -S --needed base-devel git cmake ninja pkgconf qt6-base qt6-declarative \
+  qt6-shadertools qt6-svg qt6-tools fluidsynth rtaudio rtmidi libsndfile libsamplerate \
+  rubberband alsa-lib freetype2 libx11 libxext libxi libxrandr libxinerama libxcursor \
+  libxrender libxcomposite freewheeling ttf-dejavu fontconfig ffmpeg
+```
+
+On Debian or Ubuntu:
+
+```sh
+sudo apt install build-essential git cmake ninja-build pkg-config qt6-base-dev \
+  qt6-declarative-dev qt6-declarative-dev-tools qt6-shadertools-dev qt6-svg-dev \
+  qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools libfluidsynth-dev librtaudio-dev \
+  librtmidi-dev libsndfile1-dev libsamplerate0-dev librubberband-dev libjack-jackd2-dev \
+  libasound2-dev libfreetype-dev libx11-dev libxext-dev libxi-dev libxrandr-dev \
+  libxinerama-dev libxcursor-dev libxrender-dev libxcomposite-dev libfontconfig-dev \
+  fonts-dejavu-core timgm6mb-soundfont ffmpeg
+```
+
+Then build:
+
 ```sh
 cmake -S . -B build -G Ninja
 cmake --build build
