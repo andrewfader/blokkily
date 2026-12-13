@@ -41,8 +41,8 @@ int split_takes(Song& song, std::size_t track, Tick at);
 // clips they were recorded over are not in the stack and keep playing under
 // them, as an overdub does.
 
-// Whether clip `clip` places a take.
-[[nodiscard]] bool is_midi_take(const Song& song, std::size_t clip);
+// Whether a clip places a take is is_midi_take (song.hpp), which the song's
+// own clip operations ask too.
 // The take clips on `clip`'s track that share any of its time, `clip`
 // included, in the order they were recorded (by clip index).
 [[nodiscard]] std::vector<std::size_t> midi_take_stack(const Song& song, std::size_t clip);

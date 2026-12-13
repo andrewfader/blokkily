@@ -62,9 +62,13 @@ Rectangle {
                 value: llmModel.backendKey
                 onPicked: name => llmModel.setBackend(name)
                 Accessible.name: "Assistant backend"
-                ToolTip.visible: pickerHover.hovered
-                ToolTip.text: qsTr("Where the prompt is answered: Ollama on this machine, or a cloud model you have keyed")
-                HoverHandler { id: pickerHover }
+                // Said on the hint line; a tooltip only with the line off.
+                ToolTip.visible: !Hints.lineShown && pickerHover.hovered
+                ToolTip.text: pickerHover.sentence
+                GestureHints {
+                    id: pickerHover
+                    sentence: qsTr("Where the prompt is answered: Ollama on this machine, or a cloud model you have keyed")
+                }
             }
 
             TextField {

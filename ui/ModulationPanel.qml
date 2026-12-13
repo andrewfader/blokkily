@@ -205,6 +205,7 @@ Rectangle {
                         accent: card.accent
                         value: card.row.value !== undefined ? card.row.value : 0
                         readout: card.row.valueText !== undefined ? card.row.valueText : ""
+                        readoutScale: 100
                         onMoved: v => songModel.setModulatorValue(card.index, v)
                     }
 
@@ -241,6 +242,7 @@ Rectangle {
                                 value: targetRow.target.depth !== undefined ? targetRow.target.depth : 0
                                 readout: targetRow.target.depthText !== undefined
                                          ? targetRow.target.depthText : ""
+                                readoutScale: 100
                                 onMoved: v => songModel.setModulationDepth(card.index, targetRow.index, v)
                             }
                             Chip {

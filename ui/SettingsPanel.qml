@@ -319,6 +319,22 @@ Rectangle {
                     text: qsTr("drag a panel's grip in the left margin to move it, the gap under it to size it, and a bar's inner edge to widen it")
                 }
             }
+            SettingRow {
+                label: qsTr("HINT LINE")
+                // On, the strip at the foot of the window says what the
+                // pointer rests on; off, the editors take its room and the
+                // buttons show tooltips instead.
+                Chip {
+                    objectName: "hintLineSetting"
+                    text: qsTr("SHOW"); implicitHeight: 24
+                    accessibleLabel: "Show the hint line at the foot of the window"
+                    on: root.uiFlag("ui/hintLine", true)
+                    onClicked: appController.setUiSetting("ui/hintLine", !on)
+                }
+                Hint {
+                    text: qsTr("says what the pointer rests on, and lights what Shift, Ctrl or Alt does there; off, Ctrl+/ lists every gesture")
+                }
+            }
 
             // ----------------------------------------------------- project
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }

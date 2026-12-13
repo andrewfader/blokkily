@@ -83,6 +83,73 @@ Feature: Arrange patterns into a song across mixer tracks
     Then the change reaches the running engine
     And the audio graph is not rebuilt
 
+  # One feel for every dial and fader: the mixer's gain and pan, the sends,
+  # the return faders, the inspector's dials and the click level all take
+  # hold the same way. The scenarios below are proved by the bdd_dials gate
+  # (`blokkily --verify --scenario dials`), which drives the rendered mixer
+  # and hears the result through the production render callback.
+
+  # bdd_dials
+  Scenario: Grabbing a fader's handle does not jump it
+    Given the first track's gain at 0 dB and the song playing
+    When its gain handle is pressed off its centre, still on the handle, and dragged 10 px right
+    Then the gain rose by only those 10 px' worth, and the engine was not rebuilt
+    When the handle is grabbed again at once and dragged 5 px back
+    Then the gain fell by those 5 px' worth, rather than resetting to 0 dB
+
+  # bdd_dials
+  Scenario: Shift-drag moves a fader finely
+    Given the first track's gain at -30 dB
+    When the gain handle is dragged 100 px right with Shift held
+    Then the gain rose by a tenth of what the same drag without Shift gives
+    And the rendered peak through the production callback changed by that amount, with one step of history
+    And a Shift-press on the travel away from the handle does not jump the value
+    And pressing Shift halfway through a drag does not jump the value
+
+  # bdd_dials
+  Scenario: A double-click on the travel resets in one step
+    Given the first track's gain at -20 dB
+    When the fader's travel away from the handle is double-clicked
+    Then the gain is back at 0 dB, and one undo puts it at -20 dB, not where the first click landed
+    And a double-click on a fader already at its default makes no step of history
+    And a quick second grab straight after a drag carries on dragging, and resets nothing
+
+  # bdd_dials
+  Scenario: A send resets on double-click
+    Given a send at -12 dB on a return
+    When the send is double-clicked
+    Then it is off, and the return adds nothing of that track to the rendered output
+    And its readout says off, as a send never turned up does
+
+  # bdd_dials
+  Scenario: The click level resets on double-click
+    Given the metronome's click level raised to +3 dB
+    When its slider is double-clicked
+    Then the click is back at the level it ships with
+
+  # bdd_dials
+  Scenario: The readout takes a typed value
+    When the gain readout is double-clicked, -6 is typed and Return pressed
+    Then the gain is -6 dB with one step of history, and typing Z afterwards writes a note, not a digit
+    And Escape in the field leaves the gain as it was
+    And a click into another text field leaves the gain as it was, and that field keeps the keys
+    And -6,5 typed with a decimal comma is -6.5 dB
+    And Return on the readout as it stands changes nothing and makes no step of history
+    And -inf typed is the silent bottom of the fader, as a silent fader reads
+
+  # bdd_dials
+  Scenario: A pan typed as L20 lands left
+    When the pan readout is double-clicked and L20 Return typed
+    Then the pan is -0.2
+    And a plain -35 is percent as well: the pan is -0.35
+
+  # bdd_dials
+  Scenario: A value is typed in the units its readout shows
+    Given a note chosen in the inspector, its velocity reading in MIDI steps
+    When the velocity readout is double-clicked and 64 Return typed
+    Then the note's velocity is 64 of 127, not the top of the dial
+    And one undo puts the velocity back
+
   Scenario: The arrangement can be bounced to a file
     Given a prepared arrangement
     When the producer bounces it to a wave file

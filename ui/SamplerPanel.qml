@@ -415,7 +415,7 @@ Rectangle {
                 label: "A"; from: 0; to: 2; accent: Theme.amber
                 enabled: panel.hasZone
                 value: panel.hasZone ? panel.sampler.attack : 0
-                readout: (value * 1000).toFixed(0) + " ms"
+                readout: (value * 1000).toFixed(0) + " ms"; readoutScale: 1000
                 onMoved: v => appController.setSamplerEnvelope("attack", v)
             }
             ValueDial {
@@ -424,7 +424,7 @@ Rectangle {
                 label: "D"; from: 0; to: 2; accent: Theme.amber
                 enabled: panel.hasZone
                 value: panel.hasZone ? panel.sampler.decay : 0
-                readout: (value * 1000).toFixed(0) + " ms"
+                readout: (value * 1000).toFixed(0) + " ms"; readoutScale: 1000
                 onMoved: v => appController.setSamplerEnvelope("decay", v)
             }
             ValueDial {
@@ -433,7 +433,7 @@ Rectangle {
                 label: "S"; from: 0; to: 1; accent: Theme.amber
                 enabled: panel.hasZone
                 value: panel.hasZone ? panel.sampler.sustain : 1
-                readout: Math.round(value * 100) + "%"
+                readout: Math.round(value * 100) + "%"; readoutScale: 100
                 onMoved: v => appController.setSamplerEnvelope("sustain", v)
             }
             ValueDial {
@@ -442,7 +442,7 @@ Rectangle {
                 label: "R"; from: 0; to: 4; accent: Theme.amber
                 enabled: panel.hasZone
                 value: panel.hasZone ? panel.sampler.release : 0
-                readout: (value * 1000).toFixed(0) + " ms"
+                readout: (value * 1000).toFixed(0) + " ms"; readoutScale: 1000
                 onMoved: v => appController.setSamplerEnvelope("release", v)
             }
         }

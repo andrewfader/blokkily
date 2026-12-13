@@ -57,3 +57,26 @@ void SongModel::setLoopEndBar(int bar) {
     song_.loop.enabled = true;
     emit loopChanged();
 }
+
+void SongModel::toggleLoopOver(int startBar, int endBar) {
+    if (startBar < 0 || endBar <= startBar) return;
+    const bool looping_these = song_.loop.enabled && song_.loop.start == barStart(startBar) &&
+                               song_.loop.end == barStart(endBar);
+    if (looping_these) {
+        setLoopEnabled(false);
+        return;
+    }
+    // Set together and told once: start and then end, each told on its own,
+    // would have the running engine loop a region nobody asked for between.
+    song_.loop.start = barStart(startBar);
+    song_.loop.end = barStart(endBar);
+    song_.loop.enabled = true;
+    emit loopChanged();
+}
+
+bool SongModel::loopClip(int track, int bar) {
+    const auto* clip = clipAt(track, bar);
+    if (clip == nullptr) return false;
+    toggleLoopOver(barAt(clip->start), endBarOf(*clip));
+    return true;
+}

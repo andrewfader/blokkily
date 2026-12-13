@@ -66,6 +66,7 @@ SongModel::SongModel(QObject* parent) : QObject(parent) {
     for (const auto changed : {&SongModel::metersChanged, &SongModel::inputChanged, &SongModel::mixChanged, &SongModel::audioClipsChanged,
                                &SongModel::modulationChanged, &SongModel::structureChanged})
         connect(this, changed, this, [this] { tracks_cache_.reset(); });
+    connect(this, &SongModel::historyChanged, this, &SongModel::stepNamesChanged);
     song_.patterns = {{"VERSE", blokkily::Pattern(1920, 480)},
                       {"CHORUS", blokkily::Pattern(1920, 480)}};
     song_.tracks = {{"DRUMS", {}, {}}, {"BASS", {}, {-3.0, 0.25, false, false}}};
@@ -334,6 +335,7 @@ void SongModel::replace(blokkily::Song song) {
 
 void SongModel::clearSong() {
     checkpoint();
+    history_[state_id_].cleared_song = true;
     blokkily::Song blank;
     blank.patterns.front().name = "PATTERN 1";
     blank.tracks.front().name = "TRACK 1";
@@ -362,6 +364,8 @@ void SongModel::install(blokkily::Song song) {
     emit mixChanged();
     emit inputChanged();
     emit notesChanged();
+    // A clip chosen in the song before is nothing of this one's.
+    clearChosenClip();
     notifyStructureChanged();
 }
 
@@ -422,6 +426,8 @@ void SongModel::announceTimebase() {
 }
 
 void SongModel::notifyStructureChanged() {
+    // First, so nothing that re-reads the song below sees a stale choice.
+    keepChosenClipTruthful();
     emit structureChanged();
     announceSong();
     emit audioClipsChanged();

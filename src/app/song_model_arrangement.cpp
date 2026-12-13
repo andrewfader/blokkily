@@ -128,6 +128,9 @@ bool SongModel::removeClip(int track, int bar) {
     if (!validTrack(track) || bar < 0) return false;
     const auto* covering = clipAt(track, bar);
     if (covering == nullptr) return false;
+    // A take removed from its stack uncovers another starting on the same
+    // tick; the choice was the take's, so it goes first, with it.
+    if (covering == chosenClipInSong()) clearChosenClip();
     checkpoint();
     song_.clips.erase(song_.clips.begin() + (covering - song_.clips.data()));
     notifyStructureChanged();
@@ -151,7 +154,7 @@ int SongModel::openClip(int track, int bar) {
 bool SongModel::setClipRepeats(int track, int bar, int repeats) {
     auto* covering = clipAt(track, bar);
     if (covering == nullptr) return false;
-    const int next = qBound(1, repeats, 64);
+    const int next = qBound(1, repeats, static_cast<int>(blokkily::max_clip_repeats));
     if (static_cast<int>(covering->repeats) == next) return true;
     // Extending must not land on another clip of this track.
     const auto length = song_.patterns[covering->pattern].pattern.length();
@@ -177,7 +180,7 @@ bool SongModel::extendClipToBar(int track, int startBar, int bar) {
     // The clip ends with the bar: as many whole patterns as reach its end.
     const auto end = song_.meter.bar_start(bar + 1);
     const auto wanted = std::max<blokkily::Tick>(1, (end - covering->start + length - 1) / length);
-    return setClipRepeats(track, startBar, static_cast<int>(std::min<blokkily::Tick>(wanted, 64)));
+    return setClipRepeats(track, startBar, static_cast<int>(std::min<blokkily::Tick>(wanted, blokkily::max_clip_repeats)));
 }
 
 bool SongModel::spanFree(int track, blokkily::Tick start, blokkily::Tick span,
@@ -252,8 +255,148 @@ bool SongModel::moveClip(int track, int bar, int newBar) {
         const auto* other = static_cast<const SongModel*>(this)->clipAt(track, probe);
         if (other != nullptr && other != covering) return false;
     }
+    const bool was_chosen = covering == chosenClipInSong();
     checkpoint();
     covering->start = new_start;
+    if (was_chosen) chosen_clip_->start = new_start;
     notifyStructureChanged();
     return true;
+}
+
+int SongModel::duplicateClip(int track, int bar) {
+    const auto* original = clipAt(track, bar);
+    if (original == nullptr) return -1;
+    const auto end = original->start + original->span(song_.patterns[original->pattern].pattern.length());
+    // On the bar grid, like every clip placed by hand: a clip that stops
+    // short of a bar line is followed from the next one.
+    int after = barAt(end);
+    if (barStart(after) < end) ++after;
+    if (!copyClip(track, bar, after)) return -1;
+    chooseClip(track, after);
+    return after;
+}
+
+const blokkily::Clip* SongModel::chosenClipInSong() const {
+    if (!chosen_clip_ || !validTrack(chosen_clip_->track)) return nullptr;
+    const auto track = static_cast<std::size_t>(chosen_clip_->track);
+    const auto starts_there = [&](const blokkily::Clip& clip) {
+        return clip.track == track && clip.start == chosen_clip_->start && !clip.comped_out &&
+               clip.pattern < song_.patterns.size();
+    };
+    // In clipAt's order: a take playing there is the clip a click chose, not
+    // the clip it was recorded over, which may start on the same tick.
+    for (std::size_t index = 0; index < song_.clips.size(); ++index)
+        if (starts_there(song_.clips[index]) && blokkily::is_midi_take(song_, index)) return &song_.clips[index];
+    const auto found = std::find_if(song_.clips.begin(), song_.clips.end(), starts_there);
+    return found == song_.clips.end() ? nullptr : &*found;
+}
+
+int SongModel::endBarOf(const blokkily::Clip& clip) const {
+    const auto span = std::max<blokkily::Tick>(1, clip.span(song_.patterns[clip.pattern].pattern.length()));
+    return barAt(clip.start + span - 1) + 1;
+}
+
+QVariantMap SongModel::describeClip(int track, const blokkily::Clip& clip) const {
+    // The first bar that starts inside the clip, which is the bar clipAt
+    // finds it by: a take cut mid-bar is known by the bar after its cut.
+    int start_bar = barAt(clip.start);
+    if (barStart(start_bar) < clip.start && start_bar + 1 < endBarOf(clip)) ++start_bar;
+    return {{QStringLiteral("track"), track},
+            {QStringLiteral("startBar"), start_bar},
+            {QStringLiteral("bars"), endBarOf(clip) - start_bar}};
+}
+
+QVariantMap SongModel::chosenClip() const {
+    const auto* clip = chosenClipInSong();
+    return clip == nullptr ? QVariantMap{} : describeClip(chosen_clip_->track, *clip);
+}
+
+QVariantMap SongModel::clipCovering(int track, int bar) const {
+    const auto* clip = clipAt(track, bar);
+    return clip == nullptr ? QVariantMap{} : describeClip(track, *clip);
+}
+
+void SongModel::chooseClip(int track, int bar) {
+    const auto* covering = clipAt(track, bar);
+    if (covering == nullptr) {
+        clearChosenClip();
+        return;
+    }
+    chosen_clip_ = ClipChoice{track, covering->start};
+    emit chosenClipChanged();
+}
+
+void SongModel::chooseClipStartingAt(int track, blokkily::Tick start) {
+    chosen_clip_ = ClipChoice{track, start};
+    emit chosenClipChanged();
+}
+
+void SongModel::clearChosenClip() {
+    if (!chosen_clip_) return;
+    chosen_clip_.reset();
+    emit chosenClipChanged();
+}
+
+void SongModel::keepChosenClipTruthful() {
+    if (!chosen_clip_) return;
+    if (track_remap_) {
+        const auto old = static_cast<std::size_t>(chosen_clip_->track);
+        const auto moved = old < track_remap_->size() ? (*track_remap_)[old] : std::nullopt;
+        if (moved) chosen_clip_->track = static_cast<int>(*moved);
+        else chosen_clip_.reset();
+    }
+    if (chosenClipInSong() == nullptr) chosen_clip_.reset();
+    // Told whether it stayed or went: a clip that stayed may now be longer.
+    emit chosenClipChanged();
+}
+
+bool SongModel::splitClipAt(int track, int bar) {
+    const auto* covering = clipAt(track, bar);
+    const auto cut = barStart(bar);
+    if (covering == nullptr || cut <= covering->start) return false;
+    const auto index = static_cast<std::size_t>(covering - song_.clips.data());
+    checkpoint();
+    (void)blokkily::split_clip(song_, index, cut);
+    notifyStructureChanged();
+    chooseClipStartingAt(track, cut);
+    return true;
+}
+
+bool SongModel::joinClipWithNext(int track, int bar) {
+    const auto* covering = clipAt(track, bar);
+    if (covering == nullptr) return false;
+    const auto head = static_cast<std::size_t>(covering - song_.clips.data());
+    const auto end = covering->start + covering->span(song_.patterns[covering->pattern].pattern.length());
+    // Several clips can start on one tick (a take over what it was recorded
+    // on); the first that continues this one is its next piece.
+    for (std::size_t tail = 0; tail < song_.clips.size(); ++tail) {
+        const auto& next = song_.clips[tail];
+        if (next.track != covering->track || next.start != end || !blokkily::can_join_clips(song_, head, tail))
+            continue;
+        joinPair(track, head, tail);
+        return true;
+    }
+    return false;
+}
+
+bool SongModel::joinClipWithNeighbour(int track, int bar) {
+    if (joinClipWithNext(track, bar)) return true;
+    const auto* covering = clipAt(track, bar);
+    if (covering == nullptr) return false;
+    const auto tail = static_cast<std::size_t>(covering - song_.clips.data());
+    // can_join_clips asks for the same track and pattern, end to end.
+    for (std::size_t head = 0; head < song_.clips.size(); ++head) {
+        if (!blokkily::can_join_clips(song_, head, tail)) continue;
+        joinPair(track, head, tail);
+        return true;
+    }
+    return false;
+}
+
+void SongModel::joinPair(int track, std::size_t head, std::size_t tail) {
+    const auto head_start = song_.clips[head].start;
+    checkpoint();
+    (void)blokkily::join_clips(song_, head, tail);
+    notifyStructureChanged();
+    chooseClipStartingAt(track, head_start);
 }

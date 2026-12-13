@@ -211,11 +211,13 @@ if(BLOKKILY_BUILD_GUI)
         ui/Chip.qml
         ui/Picker.qml
         ui/ValueDial.qml
+        ui/DialSlider.qml
         ui/TransportBar.qml
         ui/InstrumentPanel.qml
         ui/ProjectPanel.qml
         ui/ArrangementView.qml
         ui/TrackNameMouseArea.qml
+        ui/StepPaintArea.qml
         ui/StepEditors.qml
         ui/KeyboardPanel.qml
         ui/NoteFx.qml
@@ -634,7 +636,11 @@ foreach(blokkily_feature
         notices
         track_colours
         note_selection
-        undo_history)
+        undo_history
+        clip_keys
+        clip_split
+        dials
+        hint_line)
     include(cmake/feature_${blokkily_feature}.cmake)
 endforeach()
 

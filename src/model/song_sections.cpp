@@ -1,6 +1,8 @@
 // Sections (song.hpp, Section): a song's patterns grouped into the sections a
 // producer names, one part per track. Everything that plays a song still
 // plays parts through clips, so this file only keeps the grouping whole.
+// Placing a section, and cutting and joining the clips that place its parts,
+// are the arrangement's own operations.
 
 #include "blokkily/model/song.hpp"
 
@@ -172,6 +174,85 @@ std::size_t Song::place_section(std::size_t section, Tick start) {
         ++placed;
     }
     return placed;
+}
+
+namespace {
+
+Tick pattern_length_of(const Song& song, const Clip& clip) {
+    return song.patterns[clip.pattern].pattern.length();
+}
+
+// How many repeats of the pattern the joined clip needs to reach its end.
+Tick joined_repeats(const Clip& head, const Clip& tail, Tick pattern_length) {
+    const Tick length = head.span(pattern_length) + tail.span(pattern_length);
+    return (head.offset + length + pattern_length - 1) / pattern_length;
+}
+
+} // namespace
+
+bool clip_continues(const Clip& head, const Clip& tail, Tick pattern_length) {
+    if (pattern_length <= 0 || head.track != tail.track || head.pattern != tail.pattern) return false;
+    const Tick head_span = head.span(pattern_length);
+    return tail.start == head.start + head_span &&
+           (head.offset + head_span) % pattern_length == tail.offset % pattern_length;
+}
+
+bool is_midi_take(const Song& song, std::size_t clip) {
+    if (clip >= song.clips.size()) return false;
+    const auto pattern = song.clips[clip].pattern;
+    if (pattern >= song.patterns.size()) return false;
+    const auto section = song.patterns[pattern].section;
+    return section < song.sections.size() && song.sections[section].take;
+}
+
+std::optional<std::size_t> split_clip(Song& song, std::size_t clip, Tick at) {
+    if (clip >= song.clips.size() || song.clips[clip].pattern >= song.patterns.size()) return std::nullopt;
+    auto& head = song.clips[clip];
+    const Tick end = head.start + head.span(pattern_length_of(song, head));
+    if (!(head.start < at && at < end)) return std::nullopt;
+    const Tick own = pattern_length_of(song, head);
+    const Tick played = at - head.start;
+    Clip tail = head;
+    tail.start = at;
+    tail.offset = head.offset + played;
+    // A piece that stops on the end of a repeat is whole repeats, not a cut
+    // (Clip::length): a cut lets go of what is sounding, and a note held over
+    // a bar line must ring across a seam as it rang across the bar.
+    const Tick repeated = own * static_cast<Tick>(std::max<std::uint32_t>(1, head.repeats));
+    tail.length = end - at == repeated - tail.offset ? 0 : end - at;
+    head.repeats = static_cast<std::uint32_t>((head.offset + played + own - 1) / own);
+    head.length = played == own * static_cast<Tick>(head.repeats) - head.offset ? 0 : played;
+    song.clips.push_back(tail);
+    return song.clips.size() - 1;
+}
+
+bool can_join_clips(const Song& song, std::size_t head, std::size_t tail) {
+    if (head == tail || head >= song.clips.size() || tail >= song.clips.size()) return false;
+    const auto& first = song.clips[head];
+    const auto& second = song.clips[tail];
+    if (first.track != second.track || first.pattern != second.pattern ||
+        first.pattern >= song.patterns.size())
+        return false;
+    if (first.comped_out || second.comped_out || is_midi_take(song, head) || is_midi_take(song, tail))
+        return false;
+    const Tick length = pattern_length_of(song, first);
+    return clip_continues(first, second, length) &&
+           joined_repeats(first, second, length) <= static_cast<Tick>(max_clip_repeats);
+}
+
+bool join_clips(Song& song, std::size_t head, std::size_t tail) {
+    if (!can_join_clips(song, head, tail)) return false;
+    auto& joined = song.clips[head];
+    const Tick pattern_length = pattern_length_of(song, joined);
+    const Tick length = joined.span(pattern_length) + song.clips[tail].span(pattern_length);
+    const Tick repeats = joined_repeats(joined, song.clips[tail], pattern_length);
+    joined.repeats = static_cast<std::uint32_t>(repeats);
+    // Running to the end of its last repeat, the clip needs no cut: it reads
+    // as whole repeats again, as the clip a split came from did.
+    const Tick whole = repeats * pattern_length - joined.offset;
+    joined.length = length == whole ? 0 : length;
+    song.clips.erase(song.clips.begin() + static_cast<std::ptrdiff_t>(tail));
+    return true;
 }
 
 } // namespace blokkily

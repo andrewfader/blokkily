@@ -25,13 +25,14 @@ if(BLOKKILY_BUILD_GUI AND BLOKKILY_BUILD_TESTS)
         LABELS "bdd;e2e;integration;screenshot;audio;clap"
         ENVIRONMENT "${BLOKKILY_OFFSCREEN_GATE_ENV}" TIMEOUT 90)
     # The side bars as they ship (auto-hiding), and the panels moved and
-    # sized, all through pointer and key events at the window.
+    # sized, all through pointer and key events at the window. The keys
+    # sheet is held to the guide's key table, which the scenario reads.
     add_test(NAME bdd_window_layout COMMAND blokkily --verify --scenario window_layout --auto-hide
         --clap-fixture $<TARGET_FILE:blokkily_test_clap>
         --screenshot ${CMAKE_BINARY_DIR}/artifacts/window-layout.png)
     set_tests_properties(bdd_window_layout PROPERTIES
         LABELS "bdd;e2e;integration;screenshot;clap"
-        ENVIRONMENT "${BLOKKILY_OFFSCREEN_GATE_ENV}" TIMEOUT 90)
+        ENVIRONMENT "${BLOKKILY_OFFSCREEN_GATE_ENV};BLOKKILY_USAGE_DOC=${CMAKE_SOURCE_DIR}/docs/usage.md" TIMEOUT 90)
     # The arrangement's track list sized by its edge, and muted from the
     # keyboard and its menu, heard through the production callback.
     add_test(NAME bdd_track_list COMMAND blokkily --verify --scenario track_list

@@ -143,10 +143,11 @@ Rectangle {
                             text: row.modelData.name
                             color: Theme.ink; font.pixelSize: 12; font.bold: true
                             elide: Text.ElideRight
-                            ToolTip.visible: titleHover.hovered
+                            // Said on the hint line; a tooltip only with the line off.
+                            ToolTip.visible: !Hints.lineShown && titleHover.hovered
                             ToolTip.delay: 600
-                            ToolTip.text: qsTr("Double-click to rename")
-                            HoverHandler { id: titleHover }
+                            ToolTip.text: titleHover.sentence
+                            GestureHints { id: titleHover; sentence: qsTr("Double-click to rename") }
                             MouseArea {
                                 anchors.fill: parent
                                 onDoubleClicked: row.startRenaming()

@@ -12,6 +12,7 @@ RowLayout {
         text: qsTr("LOOP")
         implicitWidth: Math.max(52, labelWidth + labelPadding + 2); implicitHeight: 22
         accessibleLabel: "Loop the arrangement"
+        hint: qsTr("Loop from IN to OUT (Ctrl+Shift+L loops the chosen clip)")
         on: songModel.loopEnabled
         onClicked: songModel.toggleLoop()
     }
@@ -53,13 +54,15 @@ RowLayout {
         onClicked: songModel.setMidiTakes(!songModel.midiTakes)
     }
     // Cuts the selected track's takes at the playhead, so each side can
-    // play a different take.
+    // play a different take. Its hint points a producer after a clip split
+    // to Ctrl+E, since SPLIT sits right above the arrangement.
     Chip {
         objectName: "splitTakesButton"
         text: qsTr("SPLIT")
         implicitWidth: Math.max(48, labelWidth + labelPadding + 2); implicitHeight: 22
         accent: Theme.amber
         accessibleLabel: "Split the selected track's takes at the playhead"
+        hint: qsTr("Split the selected track's takes at the playhead (Ctrl+E splits a clip)")
         onClicked: songModel.splitTakes(songModel.selectedTrack, transport.tick)
     }
     Label {

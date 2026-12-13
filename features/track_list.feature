@@ -1,13 +1,15 @@
-Feature: The arrangement's track list is sized by hand, and mutes from the keyboard and its menu
+Feature: The arrangement's track list is sized by hand, and is played from the keyboard and its menu
   The track names down the side of the arrangement are as wide as their right
   edge is dragged, so long names can be read and short ones leave the bars the
   room. The width is remembered; a double-click on the edge or RESET in
   SETTINGS gives back the width it ships with.
 
   A click on a track's name gives the list the keyboard: M then mutes that
-  track, and M again brings it back. M is otherwise the tracker's note key, so
-  the list hands the keyboard back at the next press anywhere, step moved or
-  note typed. The right button on a name opens the track's menu with Mute first.
+  track, S solos it, A arms it, F2 renames it, and Up and Down walk to the
+  track above or below and keep the keys. M and S are otherwise the tracker's
+  note keys, so the list hands the keyboard back at the next press anywhere,
+  step moved, note typed or Escape. The right button on a name opens the track's menu
+  with Mute first.
 
   # bdd_track_list
   Scenario: The list's edge sizes it
@@ -35,7 +37,7 @@ Feature: The arrangement's track list is sized by hand, and mutes from the keybo
     When Z is typed and then M
     Then both are notes on the part, and the track is not muted
     Given a track's name was clicked again
-    When a tracker row is moved to or a bar is pressed, and M is typed
+    When the step cursor is moved with Right or a bar is pressed, and M is typed
     Then M is a note, and the track is not muted
 
   # bdd_track_list
@@ -67,6 +69,33 @@ Feature: The arrangement's track list is sized by hand, and mutes from the keybo
       | tracker        |
       | mixer          |
       | scene launcher |
+
+  # bdd_track_list
+  Scenario: S solos and A arms a track whose name was clicked
+    Given two tracks playing notes
+    When the first track's name is clicked and S is pressed
+    Then only the first track is heard in the render through the production callback, and playback did not restart
+    When A is pressed
+    Then the first track's arm button is lit
+
+  # bdd_track_list
+  Scenario: Down walks to the next track and keeps the keys
+    When Down is pressed and then M
+    Then the second track is selected and muted, and the step cursor has not moved
+    When F2 is pressed
+    Then the second track's rename opens
+
+  # bdd_track_list
+  Scenario: Escape gives a track name's keys back to the notes
+    Given a track's name was clicked
+    When Escape is pressed and then M
+    Then M is a note on the step and no track is muted
+
+  # bdd_track_list
+  Scenario: S is still a note everywhere else
+    Given a tracker row was pressed after the name
+    When S is typed
+    Then it is a note on the part and nothing is soloed
 
   # bdd_track_list
   Scenario: The arrangement's bottom edge sizes its lanes

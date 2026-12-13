@@ -9,12 +9,22 @@ The tracker, piano roll and step grid edit the same underlying parts. A change
 in one appears in the other two, the step inspector and playback. The code
 calls a whole pattern a section, and each track's part a pattern.
 
-Press F1 or click HELP (at the end of the keyboard hints above the editors) for
+Press F1 or click HELP (beside the ? above the editors) for
 a guided tour: Blokkily, the mascot, points out each part of the window in turn.
 The tour leaves on DONE, CANCEL, Escape or a second press of HELP, and the
 window stays playable while it runs. CLEAR in the transport bar empties the
 session to one blank pattern and track, keeping the metronome settings. It is
 one undo step, so UNDO brings everything back, including each plugin's sound.
+
+The hint line along the foot of the window says what the pointer rests on: a
+button's job and its key, or the gestures of the editor under it, such as
+"SHIFT+CLICK lengthens" over the arrangement. Holding Shift, Ctrl or Alt
+lights the gestures that use that key and dims the rest, so what a click will
+do can be read before it is made. While a fader, pan, send or other dial is
+dragged, the right end of the line reads its value as the strip shows it.
+Resting, it points at Ctrl+/, the list of every key. WINDOW · HINT LINE in
+SETTINGS turns it off, which gives its room to the editors and brings the
+buttons' tooltips back. See [the scenarios](../features/hint_line.feature).
 
 ## Editing patterns
 
@@ -45,9 +55,19 @@ step). Each click, and each drag of the dial, is one undo step. See
 
 ### Step grid
 
-Click a step to toggle it. The edit uses the tracker's entry octave.
+Click a step to toggle it, or drag across steps to paint them: the press
+decides the stroke, so a drag that starts on a dark step lights every step it
+crosses and one that starts on a lit step clears them. Right-click or
+right-drag erases, as it does in the arrangement, the roll and the tracker.
+Only the first step a stroke lights is heard, and one undo takes the whole
+stroke back. New steps use the tracker's entry octave. The rows of the track
+list above the grid paint the same way, each on its own track's part.
 Shift-click selects a step for the inspector without toggling it, and
-Ctrl-click moves the playhead to that step.
+Ctrl-click moves the playhead to that step; on a row of the track list both
+first select that row's track. A stroke stays on the pattern it began on: if
+the song moves on to another pattern while the button is held, as FOLLOW does
+during playback, the rest of the drag paints nothing. See
+[the step painting scenarios](../features/step_painting.feature).
 
 ### Tracker
 
@@ -122,10 +142,21 @@ instrument, so it works with any of them, and it plays in exports. See
 
 Several notes can be edited at once in the piano roll. Shift-click adds a
 note to the notes chosen (or takes it away), Shift-drag from an empty place
-draws a band that chooses the notes inside it, and Ctrl+A chooses every note.
-Dragging one chosen note moves them all, Delete removes them, Shift+Up/Down
-(Ctrl for octaves) transposes them, and Ctrl+C / Ctrl+V copies them to the
-cursor's step. Each is one undo step. See
+draws a band that chooses the notes inside it, Ctrl+A chooses every note and
+Ctrl+Shift+A every note not chosen. Shift-click a key of the roll's keyboard
+to choose every note of that pitch (again to let them go); a key whose notes
+are all chosen is washed amber. Escape lets the notes go.
+
+What is chosen is what the note keys change, so while notes are chosen only
+they are amber: the note under the cursor goes back to green. Dragging one chosen note moves
+them all, Delete removes them, Shift+Up/Down (Ctrl for octaves) transposes
+them, Alt+Left/Right nudges them a tick earlier or later, Alt+Up/Down makes
+each a step longer or shorter, Ctrl+C / Ctrl+V copies them to the cursor's
+step, and Ctrl+D repeats them straight after themselves, on the next beat,
+choosing the copy so each press adds one more. Notes that start together are
+one chord, so a nudge moves the chord as one. Copies that would run past the
+end of the part or land on a note are left out; when none fits, a notice
+says so. Each is one undo step. See
 [the scenarios](../features/note_selection.feature).
 
 The piano roll's CTRL lane also edits expression. NOTE PITCH, NOTE TIMBRE
@@ -151,10 +182,18 @@ per bar. Patterns can have different lengths.
 | Drag a clip along its lane | Move it to where it is let go |
 | Ctrl-drag a clip | Copy it to where it is let go |
 | Click a clip, then Ctrl+C | Copy it; Ctrl+V pastes it at the playhead's bar on the selected track, as that track's part of the pattern |
+| Click a clip, then Delete | Remove it. The click outlines the clip, and the editing keys act on it rather than on a step of its pattern |
+| Click a clip, then Ctrl+D | Lay it out again straight after itself and choose the copy, so each press adds one more to the run. When the bars after it are taken, a notice says so |
+| Click a clip, then Alt+Left / Alt+Right | Move it a bar earlier or later, unless another clip or the song's start is in the way |
+| Ctrl+E | Split the chosen clip at the playhead's bar (with no clip chosen, the clip under the playhead on the selected track). The pieces play exactly what the clip played, and the piece from the playhead on is chosen, so Delete then removes from there |
+| Ctrl+J | Join the chosen clip to the clip of the same pattern that starts where it ends and goes on from where it stops, else to the one it continues: the pieces of a split (so Ctrl+E then Ctrl+J puts the clip back), or a run laid out by Ctrl+D. Anything else stays apart, and a notice says why |
+| Ctrl+Shift+L | Loop the chosen clip's bars (with no clip chosen, the playhead's bar) and turn LOOP on; again to turn LOOP off |
+| Click, Ctrl-click, Shift-click or Alt-click an empty bar | The clip that click placed, lengthened or moved is chosen, so Delete and Ctrl+D act on it next. A click that shapes nothing lets go of the chosen clip |
+| Escape, or a click or key that moves the step cursor | Let go of the chosen clip, handing the keys back to the step. The playhead moving on, and opening another part as it goes, does not |
 | Drag a track's name up or down | Move the track there (also Move up / Move down in its menu) |
 | Drag the right edge of the track names | Size the list, remembered; double-click the edge for its first width |
 | Drag the arrangement's bottom edge | Down makes every lane taller; up makes the frame shorter and the wheel scrolls the lanes. Remembered; double-click the edge for the lanes' first height |
-| Click a track's name, then M | Mute or unmute it; M again brings it back. Any other note typed, step moved or click elsewhere makes M a note again |
+| Click a track's name, then M, S or A | Mute, solo or arm it; the same key again takes it back. Up and Down walk to the track above or below and keep these keys, and F2 renames. Any other note typed, step moved with Left or Right, or click elsewhere makes M and S notes again |
 | Right-click a track's name | Its menu, with Mute first |
 | Click M beside an arrangement track's name | Toggle mute for that track while keeping the current selection |
 | Click a bar number on the ruler | Locate the audio engine on that bar |
@@ -163,6 +202,14 @@ Shift-click uses whole pattern repeats, so a clip may end beyond the clicked
 bar, and a clip repeats at most 64 times. Shift-clicking within a long clip
 shortens it; a plain click only opens it. Resizing and moving clips
 cannot overlap another clip on the same lane.
+
+Where one clip starts straight after another, a dark seam marks the bar line,
+so the two pieces of a split, or the clips of a Ctrl+D run, read as separate
+clips. A split is one step of history, and so is a join; the two pieces of a
+split are saved as two clips. Splitting is on Ctrl+E and joining on Ctrl+J
+because hands that know other DAWs reach for them there. A take of a looped
+recording does not join: its stack keeps its own comping (see
+[Punch and comping](#punch-and-comping)).
 
 The arrangement scrolls horizontally and has +/− zoom controls, so long songs
 can keep usable bar widths. Each repetition of a clip advances its pattern's
@@ -365,7 +412,10 @@ To record what Blokkily itself plays, use RESAMPLE or STEM (see
 
 ## Exporting
 
-BOUNCE (Ctrl+E) writes the whole arrangement through the playback engine. The
+BOUNCE (Ctrl+Shift+R) writes the whole arrangement through the playback engine.
+Bouncing moved from Ctrl+E to Ctrl+Shift+R, the key other DAWs export audio
+with, because Ctrl+E now splits the chosen clip as it does elsewhere. A stale
+Ctrl+E makes a split, which sounds the same and undoes in one step. The
 WAV / MP3 / OGG chips choose the file type; 16, 24 and F32 set a WAV's depth
 and are out of play for MP3 and Ogg Vorbis, which are encoded at high VBR
 quality. A file name ending in `.mp3` or `.ogg` is encoded as such whichever
@@ -446,6 +496,9 @@ the left bar out with its search. Turned off, a bar is always docked. The
 bars auto-hide at any window width as they ship; WINDOW · DOCK · WHEN WIDE
 lets a window wide enough for both bars beside the editors dock them whether
 or not they auto-hide.
+
+WINDOW · HINT LINE · SHOW, on as it ships, keeps the hint line at the foot of
+the window; off, the editors take its room and the buttons show tooltips.
 
 PROJECT · AUTOSAVE says how often unsaved work is copied to the recovery folder
 (and offered back after a crash): every 10 or 30 seconds (as it ships) or 2
@@ -639,6 +692,23 @@ owns its instrument and channel strip, with gain in decibels, constant-power
 pan, mute, solo and a peak meter. Mixer changes reach the running engine
 without rebuilding the graph or interrupting playback.
 
+Every dial and fader, in the mixer, the sends, the inspector and the click
+level, takes hold the same way. A press on the handle grabs it where it is,
+so nudging a fader mid-playback never leaps the mix; a press on the travel
+away from the handle jumps there, then drags on from that point. Shift-drag
+moves at a tenth of the rate, and with Shift held a press never jumps; Shift
+can come and go mid-drag without the value moving. A double-click puts the
+default back (0 dB, centre, a send off, the click at -6 dB). Double-click a
+dial's readout to type a value: `-6` or `-6 dB` for a gain (`-6,5` with a
+decimal comma works, and `-inf` is silence), `L20`, `C` or `R35` for a pan
+(a plain `-20` is L20 too). A value is typed in the units its
+readout shows: `64` for a velocity of 64, `50` for a 50% chance, `250` for an
+attack of 250 ms. Return applies it, Escape or a click elsewhere lets it go,
+and the keys go back to the editors either way. A send at the bottom of its
+travel reads off.
+Each drag, reset or typed value is one step of history; a double-click on
+the travel is one step too, the jump of its first click taken back with it.
+
 The FX browser adds CLAP, VST3 or built-in inserts to a track, return or
 master rack. The built-ins are EQ Three, Delay, Reverb, Compressor, Limiter,
 Filter (resonant low-, high- or band-pass, MODE 0, 1 or 2, whose cutoff
@@ -831,7 +901,11 @@ recover the same copy: the first to press RECOVER takes it. See [the scenarios](
 
 Ctrl+Z undoes and Ctrl+Shift+Z or Ctrl+Y redoes edits to steps, strokes, clips,
 tracks, patterns, faders and tuning. A phrase-drawing or fader drag is one undo
-step, rather than one per pointer movement.
+step, rather than one per pointer movement. Resting the pointer on UNDO or
+REDO says which step it would take ("Undo · Track renamed TWO"), and each undo
+or redo leaves a short notice naming what came back ("Undid · Song cleared");
+a run of undos leaves one notice, naming the last step taken back. See [the
+scenarios](../features/undo_history.feature).
 
 ## Packages
 
@@ -870,46 +944,129 @@ the keyboard to the editors.
 
 ## Keyboard shortcuts
 
-While a text field has focus, typing a search or name does not trigger editing
-or transport shortcuts.
+The keys sheet (Ctrl+/, or the ? beside HELP) lists the same keys, and its
+search finds one by its name or by what it does. While a text field has
+focus, typing a search or name does not trigger editing or transport
+shortcuts. bdd_window_layout checks that this table, the sheet and the keys the
+window answers agree.
 
-| Shortcut | Action |
+### Transport
+
+| Keys | Action |
 | --- | --- |
-| F1 | Start or leave the guided tour |
-| Ctrl+/ | List every key in a sheet over the window (also the ? beside HELP) |
 | Space | Play or stop |
 | Return or Home | Go to the start of the song |
-| Arrow keys | Move the step cursor |
-| Shift+Up / Shift+Down | Transpose the step by a semitone |
-| Ctrl+Up / Ctrl+Down | Transpose the step by an octave |
-| Ctrl+Left / Ctrl+Right | Change the tracker entry octave |
-| Tab / Shift+Tab | Select the next / previous tracker channel |
-| Backspace or Delete | Clear a tracker row |
-| Insert | Push later rows down |
-| Shift+Backspace | Pull later rows up |
-| Alt+arrows | Nudge micro-timing and note length |
-| Ctrl+C / Ctrl+V | Copy / paste the selected step, including locks and length |
-| Ctrl+D | Duplicate the selected step onto the next row |
-| Ctrl+1..0 | Toggle a step |
-| Ctrl+Shift+1..6 | Toggle a step in the second half of the bar |
-| Ctrl+M | Mute the selected track |
-| M | After clicking a track name in the arrangement, step grid, tracker, scene launcher or mixer, toggle mute. Clicking an editor cell returns M to note entry. Right-clicking the name opens the track menu. |
-| Ctrl+L | Solo the selected track |
 | Ctrl+R | Record: arm and play; again to disarm |
-| Ctrl+E | Bounce the arrangement to disk |
-| Ctrl+F | Focus the plugin browser search (bringing the left bar out) |
-| Ctrl+[ / Ctrl+] | Bring the auto-hidden left / right bar out, or send it back |
-| Ctrl+K | Focus the assistant prompt bar |
-| Escape in the assistant | Return keyboard focus to the editors |
-| Ctrl+Z | Undo |
-| Ctrl+H | Every step of history, branches too; click one to go there (also right-click UNDO) |
-| Ctrl+Shift+Z or Ctrl+Y | Redo |
-| Ctrl+S | Save |
-| Ctrl+Shift+S | Save to a new file |
-| Ctrl+N | Start a new session |
-| Ctrl+O | Open a project |
-| Ctrl+Shift+N | Open a new, empty window |
-| Ctrl+Shift+O | Open a project in a new window |
+
+### Writing notes
+
+| Keys | Action |
+| --- | --- |
+| Z S X D C V G B H N J M | Write a note of the lower octave on the step, and move down |
+| Q 2 W 3 E R 5 T 6 Y 7 U I | Write a note of the upper octave on the step, and move down |
+| Ctrl+← / → | Move the octave the note keys write in |
+| Tab / Shift+Tab | Write on the next / previous track's channel |
+
+### Steps and tracker
+
+| Keys | Action |
+| --- | --- |
+| Arrow keys | Move the step cursor |
+| Shift/Ctrl+↑↓ | Transpose the chosen notes, or the step, by a semitone / an octave |
+| Backspace or Delete | Remove the chosen clip or notes, or clear the row |
+| Insert / Shift+Backspace | Push later rows down / pull them up |
+| Alt+↑↓ | Make the chosen notes, or the step, a step longer / shorter |
+| Alt+← / → | Nudge the chosen notes or the step a tick, or move the chosen clip a bar |
+| Ctrl+C / Ctrl+V | Copy / paste what was chosen last: a clip, notes or the step |
+| Ctrl+D | Repeat what was chosen last after itself: the step, the notes or the clip |
+| Ctrl+1..0, Ctrl+Shift+1..6 | Toggle steps 1 to 16 |
+
+### Chosen notes
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+A / Ctrl+Shift+A | Choose every note / the rest |
+| Escape | Let go of the chosen clip or notes, or stop MIDI learn |
+
+### Clips
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+E | Split the chosen clip, or the one under the playhead, at the playhead |
+| Ctrl+J | Join the chosen clip to the piece it continues or that continues it |
+| Ctrl+Shift+L | Loop the chosen clip, or the playhead's bar; again to stop |
+
+### Tracks
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+T | New instrument track |
+| Ctrl+M | Mute the selected track |
+| Ctrl+L | Solo the selected track |
+
+### Track name
+
+After a click on a track's name:
+
+| Keys | Action |
+| --- | --- |
+| M | Mute that track |
+| S | Solo that track |
+| A | Arm that track to record |
+| ↑ / ↓ | Walk to the track above / below, keeping these keys |
+| F2 | Rename that track |
+| Escape | Give these keys back to the notes |
+
+### Views
+
+| Keys | Action |
+| --- | --- |
+| Alt+1..9 | 1 everything, 2 step grid, 3 tracker, 4 piano roll, 5 score, 6 keyboards, 7 scene launcher, 8 versions, 9 song notes |
+| Ctrl+, | SETTINGS; again to go back |
+
+### Mouse
+
+| Keys | Action |
+| --- | --- |
+| Click or drag steps | Paint them; from a lit step, clear them |
+| Right-drag steps | Erase them |
+| Shift-click a note | Choose it in the piano roll, or let it go |
+| Shift-click a key | Choose every note of that pitch |
+| Click an empty bar | Place the open pattern on every track; Ctrl-click on one |
+| Drag a clip | Move it; with Ctrl, copy it |
+| Double-click a name | Rename the track or pattern |
+| Right-click a name | Open the track's or pattern's menu |
+
+### Dials and faders
+
+| Keys | Action |
+| --- | --- |
+| Drag the handle | Move it from where it is, without a jump |
+| Shift-drag | Move it finely, at a tenth; Shift may come and go mid-drag |
+| Double-click | Put it back to its default (0 dB, centre, send off) |
+| Double-click a readout | Type a value: Return applies it, Escape lets it go |
+
+### File
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+S / Ctrl+Shift+S | Save / save to a new file |
+| Ctrl+N / Ctrl+O | New session / open a project |
+| Ctrl+Shift+N / Ctrl+Shift+O | New window / open in a new window |
+| Ctrl+Shift+R | Bounce the arrangement to disk (it was Ctrl+E, which now splits) |
+| Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y | Undo / redo |
+| Ctrl+H | Every step of history, branches too |
+
+### Window
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+[ / Ctrl+] | Bring the left / right bar out, or send it back |
+| Ctrl+F | Search the plugin browser |
+| Ctrl+K | Ask the assistant |
+| Escape in a field | Hand the keyboard back to the editors |
+| F1 | Start the guided tour; during it, ask a question |
+| Ctrl+/ | Show or hide these keys |
 
 ## Composition assistant
 

@@ -31,8 +31,12 @@ ColumnLayout {
                 Label { text: qsTr("SEND ") + send.modelData.letter; color: Theme.muted
                     font.pixelSize: 10; font.letterSpacing: 1 }
                 Item { Layout.fillWidth: true }
-                Label { text: send.modelData.levelText; color: Theme.ink
-                    font.pixelSize: 11; font.family: Theme.mono; font.bold: true }
+                // The slider's own readout, so the hint line reads the same.
+                Label {
+                    objectName: "sendReadout" + root.trackIndex + "_" + send.modelData.bus
+                    text: sendLevel.readout
+                    color: Theme.ink; font.pixelSize: 11; font.family: Theme.mono; font.bold: true
+                }
                 Chip {
                     objectName: "sendPre" + root.trackIndex + "_" + send.modelData.bus
                     text: qsTr("PRE"); implicitHeight: 18; accent: Theme.amber
@@ -42,34 +46,24 @@ ColumnLayout {
                 }
             }
             // The slider has a height of its own, so it can be pressed and
-            // dragged anywhere along its travel.
-            Slider {
-                id: level
+            // dragged anywhere along its travel. Its bottom is off, and so is
+            // what a double-click puts back.
+            DialSlider {
+                id: sendLevel
                 objectName: "send" + root.trackIndex + "_" + send.modelData.bus
                 Layout.fillWidth: true
                 Layout.preferredHeight: 18; Layout.minimumHeight: 18
-                focusPolicy: Qt.NoFocus
                 from: -60; to: 6
+                defaultValue: -96
                 value: send.modelData.levelDb
-                onMoved: songModel.setSendLevel(root.trackIndex, send.modelData.bus,
-                                                value <= -59.95 ? -96 : value)
-                onPressedChanged: pressed ? songModel.beginGesture() : songModel.endGesture()
-                background: Rectangle {
-                    x: level.leftPadding
-                    y: level.topPadding + level.availableHeight / 2 - height / 2
-                    width: level.availableWidth; height: 4; radius: 2
-                    color: Theme.line
-                    Rectangle {
-                        width: parent.width * level.visualPosition; height: parent.height
-                        radius: 2; color: send.modelData.active ? Theme.amber : Theme.muted
-                    }
-                }
-                handle: Rectangle {
-                    x: level.leftPadding + level.visualPosition * (level.availableWidth - width)
-                    y: level.topPadding + level.availableHeight / 2 - height / 2
-                    width: 12; height: 12; radius: 6
-                    color: send.modelData.active ? Theme.amber : Theme.muted
-                    border.color: Theme.onAccent; border.width: 2
+                accent: Theme.amber
+                lit: send.modelData.active
+                label: qsTr("SEND ") + send.modelData.letter
+                // At the bottom of its travel a send is off, and says so the
+                // same way whether it was never turned up or was reset.
+                readout: send.modelData.levelDb <= -59.95 ? qsTr("off") : send.modelData.levelText
+                onAdjusted: function(v) {
+                    songModel.setSendLevel(root.trackIndex, send.modelData.bus, v <= -59.95 ? -96 : v)
                 }
             }
         }

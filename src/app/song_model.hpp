@@ -44,6 +44,12 @@ class SongModel final : public QObject {
     // The open section's tracks swing by different amounts.
     Q_PROPERTY(bool swingVaries READ swingVaries NOTIFY arrangementChanged)
     Q_PROPERTY(int selectedTrack READ selectedTrack NOTIFY arrangementChanged)
+    // The clip last clicked on the arrangement, which Delete, Ctrl+D and the
+    // Alt arrows act on (features/clip_drag_and_copy.feature): {track,
+    // startBar, bars}, or an empty map. Like the selected track it is where
+    // the producer is looking, not what the song is: never a step of history
+    // and never saved.
+    Q_PROPERTY(QVariantMap chosenClip READ chosenClip NOTIFY chosenClipChanged)
     // A clip has been copied and can be pasted.
     Q_PROPERTY(bool clipCopied READ clipCopied NOTIFY clipboardChanged)
     Q_PROPERTY(int bars READ bars NOTIFY arrangementChanged)
@@ -72,6 +78,11 @@ class SongModel final : public QObject {
     // track, a fader, the tuning — can be taken back and done again.
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY historyChanged)
+    // What UNDO would take back and REDO would bring again, in the words the
+    // HISTORY panel names that step by ("Track renamed TWO"); empty when
+    // there is nothing to undo or redo (features/undo_history.feature).
+    Q_PROPERTY(QString undoLabel READ undoLabel NOTIFY stepNamesChanged)
+    Q_PROPERTY(QString redoLabel READ redoLabel NOTIFY stepNamesChanged)
     // Whether the song differs from what was last saved or opened. Undoing
     // back to the saved state makes it clean again.
     Q_PROPERTY(bool dirty READ dirty NOTIFY historyChanged)
@@ -210,6 +221,9 @@ public:
     static double meterFraction(double peak);
     bool canUndo() const;
     bool canRedo() const;
+    // Each names one step, read when asked: never a copy kept beside history.
+    QString undoLabel() const;
+    QString redoLabel() const;
     // Every step of history (features/undo_history.feature), as a tree: an
     // edit made after an undo starts a branch beside the steps undone, which
     // stay. Each entry is {id, label, time, depth, current, onPath}: depth
@@ -405,6 +419,36 @@ public:
     // Places a copy of the clip covering `bar` so it starts at `newBar` on
     // the same track, where the span it covers is free.
     Q_INVOKABLE bool copyClip(int track, int bar, int newBar);
+    // Lays a copy of the clip covering `bar` out again straight after it,
+    // from the first bar line at or after its end, and chooses the copy, so
+    // pressing Ctrl+D again builds a run end to end. The copy's start bar,
+    // or -1 when those bars are taken.
+    Q_INVOKABLE int duplicateClip(int track, int bar);
+    // The chosen clip. chooseClip chooses whichever clip covers `bar`, and
+    // lets go when the bar is empty. The choice follows its clip when the
+    // clip or its track moves, and is let go when the clip is gone, undo and
+    // redo included.
+    QVariantMap chosenClip() const;
+    Q_INVOKABLE void chooseClip(int track, int bar);
+    Q_INVOKABLE void clearChosenClip();
+    // The clip covering `bar` of `track`, as chosenClip describes one, or an
+    // empty map: what Ctrl+E, Ctrl+J and Ctrl+Shift+L act on with no clip
+    // chosen.
+    Q_INVOKABLE QVariantMap clipCovering(int track, int bar) const;
+    // Splits the clip covering `bar` at the bar's start
+    // (features/clip_split_and_join.feature), one step of history, and
+    // chooses the piece from the cut on, so Delete then removes from here on.
+    // False, changing nothing, when no clip covers the bar or the bar is the
+    // clip's first.
+    Q_INVOKABLE bool splitClipAt(int track, int bar);
+    // Joins the clip covering `bar` to the clip that starts where it ends,
+    // when that one continues it (blokkily::join_clips), one step of history,
+    // and chooses the joined clip. False, changing nothing, otherwise.
+    Q_INVOKABLE bool joinClipWithNext(int track, int bar);
+    // What Ctrl+J does: joinClipWithNext, else joins the clip it continues
+    // to it. Straight after a split the piece from the cut is chosen, and
+    // nothing continues it, so Ctrl+J then puts the clip back together.
+    Q_INVOKABLE bool joinClipWithNeighbour(int track, int bar);
     // Copies the clip covering `bar` of `track` (its pattern, repeats and
     // length) for pasteClip; nothing is changed.
     Q_INVOKABLE bool copyClipToClipboard(int track, int bar);
@@ -564,6 +608,13 @@ public:
     Q_INVOKABLE void toggleLoop();
     Q_INVOKABLE void setLoopStartBar(int bar);
     Q_INVOKABLE void setLoopEndBar(int bar);
+    // Loops bars [startBar, endBar) and turns LOOP on, or turns it off when
+    // it already loops exactly those bars, so one key loops a stretch and
+    // lets it go again.
+    Q_INVOKABLE void toggleLoopOver(int startBar, int endBar);
+    // toggleLoopOver for the bars of the clip covering `bar`, the bar a clip
+    // ending part-way through included. False when no clip covers it.
+    Q_INVOKABLE bool loopClip(int track, int bar);
 
     blokkily::Song& song() noexcept { return song_; }
     const blokkily::Song& song() const noexcept { return song_; }
@@ -593,6 +644,10 @@ public:
     // up the tracker — is one step of history however many edits it makes.
     Q_INVOKABLE void beginGesture();
     Q_INVOKABLE void endGesture();
+    // Makes the gesture just opened one step with the gesture before it,
+    // when that one made the step the song is at and nothing has been
+    // edited since: the two presses of a double-click are one move.
+    Q_INVOKABLE void continueLastGesture();
     // A gesture is open: what is edited now is part of its one step.
     [[nodiscard]] bool gestureOpen() const noexcept { return gesture_open_; }
     // The song on disk now matches the song in memory.
@@ -746,6 +801,7 @@ public:
 
 signals:
     void clipboardChanged();
+    void chosenClipChanged();
     void songChanged();
     // songChanged for anything but a fader, pan, mute or solo move. What
     // carries no strip readout is notified by this, so a fader dragged across
@@ -763,6 +819,10 @@ signals:
     // A part's clef, or a section's key or meter for the score, changed.
     void notationChanged();
     void historyChanged();
+    // What undo or redo would take may read differently: with every change
+    // of history, and once more after each edit has landed, since a step is
+    // made before the edit it holds (SongModel::nameStepsOnceEditLands).
+    void stepNamesChanged();
     void notesChanged();
     void versionsChanged();
     // The tempo or meter map changed. Also covered by songChanged.
@@ -840,6 +900,29 @@ private:
     // (none in a song without sections, where it pastes on its own track).
     std::optional<blokkily::Clip> clip_clipboard_;
     std::optional<std::size_t> clip_clipboard_section_;
+    // The chosen clip, named by its track and the tick it starts on: a clip
+    // has no id, and no two clips that play start together on one track.
+    struct ClipChoice {
+        int track = 0;
+        blokkily::Tick start = 0;
+    };
+    std::optional<ClipChoice> chosen_clip_;
+    // The clip the choice names, or nullptr once no clip that plays starts
+    // there any more.
+    [[nodiscard]] const blokkily::Clip* chosenClipInSong() const;
+    // {track, startBar, bars} of a clip of `track`, as chosenClip reads.
+    [[nodiscard]] QVariantMap describeClip(int track, const blokkily::Clip& clip) const;
+    // The bar after the last bar the clip sounds in.
+    [[nodiscard]] int endBarOf(const blokkily::Clip& clip) const;
+    // Chooses the clip of `track` starting at `start`, whatever else covers
+    // that bar.
+    void chooseClipStartingAt(int track, blokkily::Tick start);
+    // After a change to the clips or the tracks: the choice follows a track
+    // that moved and is let go when its clip is gone.
+    void keepChosenClipTruthful();
+    // Joins clip `tail` onto clip `head` of `track`, one step of history,
+    // and chooses the joined clip. The pair must pass can_join_clips.
+    void joinPair(int track, std::size_t head, std::size_t tail);
     // Whether ticks [start, start + span) of `track` are free of every clip
     // but `ignore`.
     [[nodiscard]] bool spanFree(int track, blokkily::Tick start, blokkily::Tick span,
@@ -859,12 +942,19 @@ private:
         Snapshot snapshot;
         bool stored = false;
         qint64 made = 0;
+        // The step CLEAR made, which says so itself (stepLabel).
+        bool cleared_song = false;
     };
     std::map<std::uint64_t, HistoryNode> history_;
     // Stores the song as it is now in its step, before leaving it.
     void leaveCurrentStep();
     // Goes to step `id` (stored), keeping redo pointed along the way back.
     void enterStep(std::uint64_t id);
+    // What step `id` changed, in a few words (undoLabel, redoLabel, history).
+    [[nodiscard]] QString stepLabel(std::uint64_t id) const;
+    // The song as it is at step `id` of history, the live song for the
+    // step it is at now.
+    const blokkily::Song& songAtStep(std::uint64_t id) const;
     // Lets the oldest steps off the current line go once history is too long.
     void pruneHistory();
     // Starts history afresh at the song as it is.
@@ -903,5 +993,12 @@ private:
     QString last_merge_;
     bool gesture_open_ = false;
     bool gesture_recorded_ = false;
+    // The step the last gesture made, if it made one (continueLastGesture).
+    std::optional<std::uint64_t> last_gesture_step_;
+    // A step is made before its edit lands, and a stroke or a fader drag goes
+    // on changing the step it made: the names of the steps either side are
+    // said again once the event loop turns, one signal however many edits.
+    void nameStepsOnceEditLands();
+    bool step_names_pending_ = false;
     QElapsedTimer merge_clock_;
 };

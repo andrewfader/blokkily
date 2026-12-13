@@ -2421,9 +2421,17 @@ struct DefaultScenario {
                             // is always bare panel: nothing the keyboard
                             // paints may reach it, however full the mixer is.
                             const auto keys_top = std::max(0.0, keys->mapToScene({0, 0}).y());
+                            // The editors end above the hint line, which
+                            // runs under the mixer too and is not the
+                            // keyboard's paint.
+                            auto* editor_area = item("editorArea");
+                            const double editors_bottom =
+                                editor_area != nullptr
+                                    ? editor_area->mapToScene({0, editor_area->height()}).y()
+                                    : window->height();
                             const auto keys_bottom =
-                                std::min<double>(window->height(),
-                                                 keys->mapToScene({0, keys->height()}).y());
+                                std::min({static_cast<double>(window->height()), editors_bottom,
+                                          keys->mapToScene({0, keys->height()}).y()});
                             bool clipped = keys_bottom > keys_top + 40;
                             // The check has to look at the gap between the
                             // editor's keyboard and the mixer's left edge,

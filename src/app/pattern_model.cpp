@@ -14,6 +14,7 @@
 #include <cmath>
 #include <functional>
 #include <optional>
+#include <set>
 #include <vector>
 
 namespace {
@@ -168,6 +169,13 @@ void PatternModel::emitBusEvent(blokkily::guide::EventKind kind, const std::stri
                                 const std::string& detail) {
     if (bus_ == nullptr) return;
     bus_->publish(blokkily::guide::AppEvent{event_source_, kind, label, detail});
+}
+
+// The producer put the cursor to use: a press or a key moved it, or an edit
+// was made at it. A pattern change that only keeps it in range is not this.
+void PatternModel::announceCursor() {
+    emit selectionChanged();
+    emit cursorUsed();
 }
 
 void PatternModel::refresh() {
@@ -616,9 +624,14 @@ void PatternModel::selectChannelStep(int track, int step) {
 }
 
 void PatternModel::toggleStemStep(int track, int step, int key) {
-    if (song_ == nullptr || track < 0 || track >= song_->trackCount()) return;
+    (void)setStemStep(track, step, !stemStep(track, step), key);
+}
+
+bool PatternModel::setStemStep(int track, int step, bool on, int key) {
+    if (song_ == nullptr || track < 0 || track >= song_->trackCount()) return false;
+    if (stemStep(track, step) == on) return false;
     song_->selectTrack(track);
-    toggleStep(step, key);
+    return setStep(step, on, key);
 }
 
 QVariantList PatternModel::steps() const {
@@ -843,39 +856,36 @@ void PatternModel::selectStep(int step) {
         selected_notes_.clear();
         noteSelectionMoved();
     }
-    emit selectionChanged();
+    announceCursor();
 }
 
-void PatternModel::toggleStep(int step, int key) {
-    if (step < 0 || step >= stepCount()) return;
+void PatternModel::toggleStep(int step, int key) { (void)setStep(step, !hasStep(step), key); }
+
+bool PatternModel::setStep(int step, bool on, int key) {
+    if (step < 0 || step >= stepCount() || hasStep(step) == on) return false;
     song_->checkpoint();
-    if (const auto* existing = triggerAt(step)) {
-        const auto id = existing->id;
-        beginResetModel();
-        (void)pattern().remove(id);
-        endResetModel();
-        selected_step_ = step;
-        emit patternChanged();
-        emit contentChanged();
-        emit selectionChanged();
-        emitBusEvent(blokkily::guide::EventKind::note_removed,
-                     "step " + std::to_string(step + 1));
-        return;
-    }
-    blokkily::Trigger trigger;
-    trigger.start = step * ticks_per_step;
-    trigger.duration = 96;
-    trigger.musical_data = blokkily::Note{static_cast<std::int16_t>(key), 0.9F, 0.0F};
     beginResetModel();
-    (void)pattern().add(trigger);
+    if (on) {
+        blokkily::Trigger trigger;
+        trigger.start = step * ticks_per_step;
+        trigger.duration = 96;
+        trigger.musical_data = blokkily::Note{static_cast<std::int16_t>(key), 0.9F, 0.0F};
+        (void)pattern().add(trigger);
+    } else {
+        (void)pattern().remove(triggerAt(step)->id);
+    }
     endResetModel();
     selected_step_ = step;
     emit patternChanged();
     emit contentChanged();
-    emit selectionChanged();
-    emitBusEvent(blokkily::guide::EventKind::note_added,
-                 blokkily::guide::Narrator::note_name(key) + " at step " +
-                     std::to_string(step + 1));
+    announceCursor();
+    if (on)
+        emitBusEvent(blokkily::guide::EventKind::note_added,
+                     blokkily::guide::Narrator::note_name(key) + " at step " +
+                         std::to_string(step + 1));
+    else
+        emitBusEvent(blokkily::guide::EventKind::note_removed, "step " + std::to_string(step + 1));
+    return true;
 }
 
 // Writing a pitch onto a step is the same edit whichever editor asks for it,
@@ -1132,21 +1142,7 @@ bool PatternModel::moveRollNote(int from, int key, int to, int newKey) {
     return true;
 }
 
-void PatternModel::clearStep(int step) {
-    const auto* existing = triggerAt(step);
-    if (existing == nullptr) return;
-    song_->checkpoint();
-    const auto id = existing->id;
-    beginResetModel();
-    (void)pattern().remove(id);
-    endResetModel();
-    selected_step_ = step;
-    emit patternChanged();
-    emit contentChanged();
-    emit selectionChanged();
-    emitBusEvent(blokkily::guide::EventKind::note_removed,
-                 "step " + std::to_string(step + 1));
-}
+void PatternModel::clearStep(int step) { (void)setStep(step, false); }
 
 void PatternModel::setStepDuration(int step, int ticks) {
     const auto bounded = qBound(24, ticks, 1920);
@@ -1279,7 +1275,7 @@ bool PatternModel::pasteSelected() {
     endResetModel();
     emit patternChanged();
     emit contentChanged();
-    emit selectionChanged();
+    announceCursor();
     return true;
 }
 
@@ -1333,7 +1329,7 @@ bool PatternModel::insertStep(int step) {
     selected_step_ = step;
     emit patternChanged();
     emit contentChanged();
-    emit selectionChanged();
+    announceCursor();
     return true;
 }
 
@@ -1350,7 +1346,7 @@ bool PatternModel::deleteAndShift(int step) {
     selected_step_ = step;
     emit patternChanged();
     emit contentChanged();
-    emit selectionChanged();
+    announceCursor();
     return true;
 }
 
@@ -1390,7 +1386,7 @@ void PatternModel::placeNote(int step, const blokkily::Note& note) {
         // passes back over its starting lane must not fill history with them.
         if (held.key == note.key && held.cents == note.cents && held.velocity == note.velocity) {
             selected_step_ = step;
-            emit selectionChanged();
+            announceCursor();
             return;
         }
     }
@@ -1409,7 +1405,7 @@ void PatternModel::placeNote(int step, const blokkily::Note& note) {
     selected_step_ = step;
     emit patternChanged();
     emit contentChanged();
-    emit selectionChanged();
+    announceCursor();
     emitBusEvent(blokkily::guide::EventKind::note_added,
                  blokkily::guide::Narrator::note_name(note.key) + " at step " +
                      std::to_string(step + 1));
@@ -1437,7 +1433,7 @@ void PatternModel::placeChord(int step, const blokkily::Chord& chord) {
     selected_step_ = step;
     emit patternChanged();
     emit contentChanged();
-    emit selectionChanged();
+    announceCursor();
     emitBusEvent(blokkily::guide::EventKind::note_added,
                  "chord at step " + std::to_string(step + 1));
 }
@@ -1463,7 +1459,7 @@ void PatternModel::mutate(int step, const std::function<void(blokkily::Trigger&)
     }
     emit patternChanged();
     emit contentChanged();
-    emit selectionChanged();
+    announceCursor();
 }
 
 void PatternModel::transposeSelected(int semitones) {
@@ -1635,7 +1631,7 @@ void PatternModel::replace(blokkily::Pattern replacement) {
     endResetModel();
     emit patternChanged();
     emit contentChanged();
-    emit selectionChanged();
+    announceCursor();
 }
 
 // --- Several notes (features/note_selection.feature) -----------------------
@@ -1667,15 +1663,11 @@ int PatternModel::selectNotesIn(int fromStep, int toStep, int lowKey, int highKe
     if (fromStep > toStep) std::swap(fromStep, toStep);
     if (lowKey > highKey) std::swap(lowKey, highKey);
     if (!add || song_ == nullptr || selected_notes_part_ != song_->currentPattern()) selected_notes_.clear();
-    for (const auto& event : pattern().events()) {
-        const auto step = static_cast<int>(event.start / ticks_per_step);
-        if (step < fromStep || step > toStep) continue;
-        for (const auto& key : voice_keys(event)) {
-            const auto chosen = std::pair{step, key.toInt()};
-            if (chosen.second < lowKey || chosen.second > highKey) continue;
-            if (std::find(selected_notes_.begin(), selected_notes_.end(), chosen) == selected_notes_.end())
-                selected_notes_.push_back(chosen);
-        }
+    for (const auto& note : allNotes()) {
+        const auto& [step, key] = note;
+        if (step < fromStep || step > toStep || key < lowKey || key > highKey) continue;
+        if (std::find(selected_notes_.begin(), selected_notes_.end(), note) == selected_notes_.end())
+            selected_notes_.push_back(note);
     }
     noteSelectionMoved();
     return noteSelectionCount();
@@ -1683,6 +1675,59 @@ int PatternModel::selectNotesIn(int fromStep, int toStep, int lowKey, int highKe
 
 int PatternModel::selectAllNotes() {
     return selectNotesIn(0, std::max(0, stepCount() - 1), 0, 127, false);
+}
+
+int PatternModel::invertNoteSelection() {
+    std::vector<std::pair<int, int>> rest;
+    for (const auto& [step, key] : allNotes())
+        if (!isNoteSelected(step, key)) rest.emplace_back(step, key);
+    selected_notes_ = std::move(rest);
+    noteSelectionMoved();
+    return noteSelectionCount();
+}
+
+int PatternModel::togglePitchSelection(int key) {
+    if (!isPitchChosen(key)) return selectNotesIn(0, std::max(0, stepCount() - 1), key, key, true);
+    std::erase_if(selected_notes_, [key](const auto& note) { return note.second == key; });
+    noteSelectionMoved();
+    return noteSelectionCount();
+}
+
+bool PatternModel::isPitchChosen(int key) const {
+    bool sounds = false;
+    for (const auto& [step, pitch] : allNotes()) {
+        if (pitch != key) continue;
+        if (!isNoteSelected(step, pitch)) return false;
+        sounds = true;
+    }
+    return sounds;
+}
+
+std::vector<std::pair<int, int>> PatternModel::allNotes() const {
+    std::vector<std::pair<int, int>> found;
+    for (const auto& event : pattern().events()) {
+        const auto step = static_cast<int>(event.start / ticks_per_step);
+        for (const auto& key : voice_keys(event)) found.emplace_back(step, key.toInt());
+    }
+    return found;
+}
+
+void PatternModel::forEachChosenNote(const std::function<void(int step, int key)>& visit) const {
+    if (song_ == nullptr || selected_notes_part_ != song_->currentPattern()) return;
+    // A copy, so a visit that edits the pattern cannot pull the list from
+    // under the loop.
+    const auto chosen = selected_notes_;
+    for (const auto& [step, key] : chosen)
+        if (rollNoteDuration(step, key) > 0) visit(step, key);
+}
+
+void PatternModel::editAsOneStep(const std::function<void()>& edit) {
+    const bool own = !song_->gestureOpen();
+    if (own) song_->beginGesture();
+    moving_notes_ = true;
+    edit();
+    moving_notes_ = false;
+    if (own) song_->endGesture();
 }
 
 void PatternModel::clearNoteSelection() {
@@ -1798,17 +1843,84 @@ void PatternModel::copySelectedNotes() {
 
 int PatternModel::pasteNotes(int step) {
     if (note_clipboard_.empty() || step < 0) return 0;
-    std::vector<std::pair<int, int>> placed;
-    const bool own = !song_->gestureOpen();
-    if (own) song_->beginGesture();
-    for (const auto& [offset, note] : note_clipboard_) {
-        const int to = step + offset;
-        if (insertRollNote(to, note))
-            placed.emplace_back(to, std::get<blokkily::Note>(note.musical_data).key);
-    }
-    if (own) song_->endGesture();
     // What was pasted is what is chosen, to move or paste again.
+    selected_notes_ = placeNotes(note_clipboard_, step);
+    noteSelectionMoved();
+    return noteSelectionCount();
+}
+
+std::vector<std::pair<int, int>> PatternModel::placeNotes(
+    const std::vector<std::pair<int, blokkily::Trigger>>& notes, int step) {
+    std::vector<std::pair<int, int>> placed;
+    editAsOneStep([&] {
+        for (const auto& [offset, note] : notes) {
+            const int to = step + offset;
+            if (insertRollNote(to, note))
+                placed.emplace_back(to, std::get<blokkily::Note>(note.musical_data).key);
+        }
+    });
+    return placed;
+}
+
+bool PatternModel::nudgeSelectedNotes(int ticks) {
+    // A chord's voices share one trigger, so each step is nudged once.
+    std::set<int> steps;
+    forEachChosenNote([&steps](int step, int) { steps.insert(step); });
+    const auto nudged = [ticks](const blokkily::Trigger& trigger) {
+        return qBound(-59, trigger.micro_offset + ticks, 59);
+    };
+    std::erase_if(steps, [&](int step) {
+        const auto* trigger = triggerAt(step);
+        return nudged(*trigger) == trigger->micro_offset;
+    });
+    if (steps.empty()) return false;
+    editAsOneStep([&] {
+        for (const int step : steps)
+            mutate(step, [&nudged](blokkily::Trigger& trigger) { trigger.micro_offset = nudged(trigger); });
+    });
+    return true;
+}
+
+bool PatternModel::lengthenSelectedNotes(int deltaTicks) {
+    constexpr int shortest = 30;
+    constexpr int longest = 1920;
+    struct Resize { int step; int key; int ticks; };
+    std::vector<Resize> resizes;
+    forEachChosenNote([&](int step, int key) {
+        const int length = rollNoteDuration(step, key);
+        // A press one way never moves a note the other: one drawn past either
+        // bound is left where it is.
+        const int next = deltaTicks > 0 ? std::max(length, std::min(longest, length + deltaTicks))
+                                        : std::min(length, std::max(shortest, length + deltaTicks));
+        if (next != length) resizes.push_back({step, key, next});
+    });
+    if (resizes.empty()) return false;
+    editAsOneStep([&] {
+        for (const auto& [step, key, ticks] : resizes) resizeRollNote(step, key, ticks);
+    });
+    return true;
+}
+
+int PatternModel::duplicateSelectedNotes() {
+    std::vector<std::pair<int, blokkily::Trigger>> phrase;
+    int first = stepCount();
+    blokkily::Tick end = 0;
+    forEachChosenNote([&](int step, int key) {
+        const auto note = rollNoteTrigger(step, key);
+        if (!note) return;
+        first = std::min(first, step);
+        end = std::max(end, step * ticks_per_step + note->duration);
+        phrase.emplace_back(step, *note);
+    });
+    if (phrase.empty()) return 0;
+    for (auto& [step, note] : phrase) step -= first;
+    // The repeat comes in on the beat after the phrase, the way it would be
+    // played again, rather than on whichever step its last note lets go.
+    const blokkily::Tick beat = pattern().ticks_per_beat();
+    const blokkily::Tick span = (end - first * ticks_per_step + beat - 1) / beat * beat;
+    const auto placed = placeNotes(phrase, first + static_cast<int>(span / ticks_per_step));
+    if (placed.empty()) return 0;
     selected_notes_ = placed;
     noteSelectionMoved();
-    return static_cast<int>(placed.size());
+    return noteSelectionCount();
 }

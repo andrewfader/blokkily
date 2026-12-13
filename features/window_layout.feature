@@ -9,8 +9,10 @@ Feature: The window's bars auto-hide, and its panels move and size
   for both bars beside the editors dock them. The editors' panels move
   by the grip in the margin to their left, the keyboard is sized by the gap
   under it, and a bar is widened by its inner edge. All of it is remembered,
-  and RESET in SETTINGS puts it back. The window is dark as it ships, light
-  when THEME says so, or as the desktop is.
+  and RESET in SETTINGS puts it back. Alt and a number pick a view, in the
+  order of the chips; Ctrl+, opens SETTINGS and goes back; Ctrl+T adds a
+  track. The window is dark as it ships, light when THEME says so, or as the
+  desktop is.
 
   # bdd_window_layout
   Scenario: The bars are tucked away at first
@@ -63,6 +65,28 @@ Feature: The window's bars auto-hide, and its panels move and size
     Then the mixer is wider by as much and the width is remembered
     When RESET is pressed in SETTINGS
     Then the panels are in their shipped order and the bars auto-hide again
+
+  # bdd_window_layout
+  Scenario: Alt and a number pick a view
+    Given the ALL view
+    When Alt+4 is pressed
+    Then PIANO is lit, the piano roll fills the editors at a usable size, and no note was written
+    When Alt+7 is pressed
+    Then the scene launcher is shown
+    When the assistant's prompt has the keyboard and Alt+3 is pressed
+    Then the view does not change
+    When Ctrl+, is pressed twice
+    Then SETTINGS opens and then the launcher is back
+
+  # bdd_window_layout
+  Scenario: A view chip says its full name and key
+    Given the default 1280-pixel window where the chips are short
+    Then the LAUNCH chip's hint names the scene launcher and Alt+7
+
+  # bdd_window_layout
+  Scenario: Ctrl+T adds a track
+    When Ctrl+T is pressed
+    Then the song has one more track, selected, with a strip in the mixer, and one undo removes it
 
   # bdd_theme
   Scenario: The window can be light

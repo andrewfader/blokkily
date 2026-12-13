@@ -558,4 +558,46 @@ struct Song {
     [[nodiscard]] ScheduledEvents arrange(std::size_t track, std::uint64_t seed = 0) const;
 };
 
+// --- Splitting and joining clips (song_sections.cpp) ---------------------------
+// features/clip_split_and_join.feature. A split plays exactly what the clip
+// played, and a join is its exact inverse, so arranging by cutting changes
+// nothing that is heard until a piece is moved or removed.
+
+// The most repeats one clip holds, by hand or by a join.
+inline constexpr std::uint32_t max_clip_repeats = 64;
+
+// Whether `tail` goes on exactly where `head` stops: the same track and
+// pattern, end to end on the song's timeline, and in the pattern too, so the
+// notes after the seam are the ones the head would have played next. The two
+// pieces of a split do, and so does a pattern placed again where its last
+// placement ended. Song::arrange plays such a pair as it would one clip.
+[[nodiscard]] bool clip_continues(const Clip& head, const Clip& tail, Tick pattern_length);
+
+// Cuts clip `clip` in two at tick `at`. The head keeps its place and stops
+// at `at`: as whole repeats when the cut falls on the end of one, cut short
+// (Clip::length) otherwise. The tail is a copy from `at` on, trimmed
+// (Clip::offset) to go on where the clip had got to, its repeats still
+// counted from the clip's start so its loops number as they did. Returns the
+// tail's index (it is appended), or nothing, changing nothing, when `at` is
+// not strictly inside the clip.
+std::optional<std::size_t> split_clip(Song& song, std::size_t clip, Tick at);
+
+// Whether clip `tail` joins onto clip `head`. Only pieces that continue each
+// other join: one track and one pattern, the tail starting where the head
+// ends and going on from where the head stopped in the pattern (so a run of
+// whole repeats laid end to end joins too), neither comped out nor a take,
+// whose stacks keep their own comping, and no more than max_clip_repeats
+// between them.
+[[nodiscard]] bool can_join_clips(const Song& song, std::size_t head, std::size_t tail);
+
+// Joins clip `tail` onto clip `head` when can_join_clips allows it, the tail
+// erased and the head lengthened over it. A join that ends on a whole repeat
+// reads as whole repeats again (length 0). False, changing nothing,
+// otherwise.
+bool join_clips(Song& song, std::size_t head, std::size_t tail);
+
+// Whether clip `clip` places a MIDI take: a take section's part
+// (Section::take), which comping (blokkily/audio/comping.hpp) stacks.
+[[nodiscard]] bool is_midi_take(const Song& song, std::size_t clip);
+
 } // namespace blokkily

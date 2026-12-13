@@ -15,4 +15,15 @@ if(BLOKKILY_BUILD_GUI)
             LABELS "bdd;e2e;integration;screenshot;midi"
             ENVIRONMENT "${BLOKKILY_OFFSCREEN_GATE_ENV}" TIMEOUT 120)
     endif()
+    # features/step_painting.feature: strokes dragged along the rendered step
+    # grid and track list, heard through the CLAP fixture.
+    target_sources(blokkily PRIVATE src/app/verify/scenario_step_painting.cpp)
+    if(BLOKKILY_BUILD_TESTS)
+        add_test(NAME bdd_step_painting COMMAND blokkily --verify --scenario step_painting
+            --clap-fixture $<TARGET_FILE:blokkily_test_clap>
+            --screenshot ${CMAKE_BINARY_DIR}/artifacts/step-painting.png)
+        set_tests_properties(bdd_step_painting PROPERTIES
+            LABELS "bdd;e2e;integration;screenshot;clap"
+            ENVIRONMENT "${BLOKKILY_OFFSCREEN_GATE_ENV}" TIMEOUT 120)
+    endif()
 endif()

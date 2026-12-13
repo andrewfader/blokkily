@@ -2,6 +2,17 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="de_DE">
 <context>
+    <name>AppController</name>
+    <message>
+        <source>Undid · %1</source>
+        <translation>Zurückgenommen · %1</translation>
+    </message>
+    <message>
+        <source>Redid · %1</source>
+        <translation>Wiederholt · %1</translation>
+    </message>
+</context>
+<context>
     <name>ArrangementView</name>
     <message>
         <source>Mute %1</source>
@@ -20,8 +31,84 @@
         <translation>Arrangement vergrößern</translation>
     </message>
     <message>
-        <source>click places on every stem  |  ctrl-click one stem  |  shift-click lengthens  |  alt-click moves  |  right-click removes</source>
-        <translation>Klick setzt auf jede Spur  |  Strg-Klick auf eine  |  Umschalt-Klick verlängert  |  Alt-Klick verschiebt  |  Rechtsklick entfernt</translation>
+        <source>New instrument track (Ctrl+T)</source>
+        <translation>Neue Instrumentenspur (Strg+T)</translation>
+    </message>
+    <message>
+        <source>mutes</source>
+        <translation>stumm</translation>
+    </message>
+    <message>
+        <source>solos</source>
+        <translation>solo</translation>
+    </message>
+    <message>
+        <source>arms</source>
+        <translation>scharf</translation>
+    </message>
+    <message>
+        <source>next track</source>
+        <translation>nächste Spur</translation>
+    </message>
+    <message>
+        <source>renames</source>
+        <translation>benennt um</translation>
+    </message>
+    <message>
+        <source>Esc</source>
+        <translation>Esc</translation>
+    </message>
+    <message>
+        <source>lets go</source>
+        <translation>lässt los</translation>
+    </message>
+    <message>
+        <source>repeats</source>
+        <translation>wiederholt</translation>
+    </message>
+    <message>
+        <source>splits</source>
+        <translation>teilt</translation>
+    </message>
+    <message>
+        <source>joins</source>
+        <translation>verbindet</translation>
+    </message>
+    <message>
+        <source>Del</source>
+        <translation>Entf</translation>
+    </message>
+    <message>
+        <source>removes</source>
+        <translation>entfernt</translation>
+    </message>
+    <message>
+        <source>moves</source>
+        <translation>verschiebt</translation>
+    </message>
+    <message>
+        <source>places pattern</source>
+        <translation>setzt Pattern</translation>
+    </message>
+    <message>
+        <source>one stem</source>
+        <translation>eine Spur</translation>
+    </message>
+    <message>
+        <source>lengthens</source>
+        <translation>verlängert</translation>
+    </message>
+    <message>
+        <source>moves here</source>
+        <translation>holt her</translation>
+    </message>
+    <message>
+        <source>moves clip</source>
+        <translation>verschiebt Clip</translation>
+    </message>
+    <message>
+        <source>copies clip</source>
+        <translation>kopiert Clip</translation>
     </message>
     <message>
         <source>+PAT</source>
@@ -44,10 +131,6 @@
         <translation>+SPR</translation>
     </message>
     <message>
-        <source>New instrument track</source>
-        <translation>Neue Instrumentenspur</translation>
-    </message>
-    <message>
         <source>+AUD</source>
         <translation>+AUD</translation>
     </message>
@@ -56,12 +139,80 @@
         <translation>Eine Audiodatei auf eine neue Spur importieren</translation>
     </message>
     <message>
+        <source>RULER</source>
+        <translation>LINEAL</translation>
+    </message>
+    <message>
+        <source>locates</source>
+        <translation>springt hin</translation>
+    </message>
+    <message>
+        <source>sets IN</source>
+        <translation>setzt EIN</translation>
+    </message>
+    <message>
+        <source>sets OUT</source>
+        <translation>setzt AUS</translation>
+    </message>
+    <message>
+        <source>meter</source>
+        <translation>Taktart</translation>
+    </message>
+    <message>
         <source>TEMPO</source>
         <translation>TEMPO</translation>
     </message>
     <message>
+        <source>adds point</source>
+        <translation>setzt Punkt</translation>
+    </message>
+    <message>
+        <source>drag a point</source>
+        <translation>Punkt ziehen</translation>
+    </message>
+    <message>
+        <source>sets tempo</source>
+        <translation>stellt Tempo</translation>
+    </message>
+    <message>
+        <source>fine</source>
+        <translation>fein</translation>
+    </message>
+    <message>
+        <source>removes point</source>
+        <translation>entfernt Punkt</translation>
+    </message>
+    <message>
+        <source>TRACK</source>
+        <translation>SPUR</translation>
+    </message>
+    <message>
+        <source>selects</source>
+        <translation>wählt</translation>
+    </message>
+    <message>
+        <source>reorders</source>
+        <translation>ordnet um</translation>
+    </message>
+    <message>
+        <source>menu</source>
+        <translation>Menü</translation>
+    </message>
+    <message>
+        <source>AUTOMATION</source>
+        <translation>AUTOMATION</translation>
+    </message>
+    <message>
+        <source>next lane</source>
+        <translation>nächste Kurve</translation>
+    </message>
+    <message>
         <source>AUTO</source>
         <translation>AUTO</translation>
+    </message>
+    <message>
+        <source>moves it</source>
+        <translation>verschiebt</translation>
     </message>
 </context>
 <context>
@@ -142,6 +293,33 @@
     </message>
 </context>
 <context>
+    <name>DialSlider</name>
+    <message>
+        <source>sets</source>
+        <translation>stellt</translation>
+    </message>
+    <message>
+        <source>fine</source>
+        <translation>fein</translation>
+    </message>
+    <message>
+        <source>resets</source>
+        <translation>setzt zurück</translation>
+    </message>
+    <message>
+        <source>DIAL</source>
+        <translation>REGLER</translation>
+    </message>
+    <message>
+        <source>Double-click to reset · Shift-drag for fine</source>
+        <translation>Doppelklick setzt zurück · Umschalt-Ziehen für fein</translation>
+    </message>
+    <message>
+        <source>Shift-drag for fine</source>
+        <translation>Umschalt-Ziehen für fein</translation>
+    </message>
+</context>
+<context>
     <name>EffectRack</name>
     <message>
         <source>INSERTS</source>
@@ -160,7 +338,7 @@
         <translation>RESAMPLE</translation>
     </message>
     <message>
-        <source>Record this rack&apos;s output to a new audio track while the song plays</source>
+        <source>Record this rack's output to a new audio track while the song plays</source>
         <translation>Den Ausgang dieses Racks beim Abspielen auf eine neue Audiospur aufnehmen</translation>
     </message>
     <message>
@@ -206,6 +384,48 @@
     <message>
         <source>No inserts. Choose + FX, then an effect.</source>
         <translation>Keine Inserts. + FX wählen, dann einen Effekt.</translation>
+    </message>
+</context>
+<context>
+    <name>HintLine</name>
+    <message>
+        <source>Shift</source>
+        <translation>Umschalt</translation>
+    </message>
+    <message>
+        <source>Ctrl</source>
+        <translation>Strg</translation>
+    </message>
+    <message>
+        <source>Alt</source>
+        <translation>Alt</translation>
+    </message>
+    <message>
+        <source>Ctrl+/ lists every key</source>
+        <translation>Strg+/ listet alle Tasten</translation>
+    </message>
+</context>
+<context>
+    <name>Hints</name>
+    <message>
+        <source>click</source>
+        <translation>Klick</translation>
+    </message>
+    <message>
+        <source>drag</source>
+        <translation>Ziehen</translation>
+    </message>
+    <message>
+        <source>right-click</source>
+        <translation>Rechtsklick</translation>
+    </message>
+    <message>
+        <source>double-click</source>
+        <translation>Doppelklick</translation>
+    </message>
+    <message>
+        <source>wheel</source>
+        <translation>Rad</translation>
     </message>
 </context>
 <context>
@@ -483,10 +703,6 @@
         <translation>Zum Anfang des Songs</translation>
     </message>
     <message>
-        <source>Arm recording</source>
-        <translation>Aufnahme scharf schalten</translation>
-    </message>
-    <message>
         <source>Mute the selected track</source>
         <translation>Die gewählte Spur stummschalten</translation>
     </message>
@@ -499,6 +715,30 @@
         <translation>SCHRITTE UND TRACKER</translation>
     </message>
     <message>
+        <source>Record: arm and play; again to disarm</source>
+        <translation>Aufnehmen: scharf schalten und abspielen; erneut zum Entschärfen</translation>
+    </message>
+    <message>
+        <source>WRITING NOTES</source>
+        <translation>NOTEN SCHREIBEN</translation>
+    </message>
+    <message>
+        <source>Write a note of the lower octave on the step, and move down</source>
+        <translation>Eine Note der unteren Oktave auf den Schritt schreiben und eine Zeile weiter</translation>
+    </message>
+    <message>
+        <source>Write a note of the upper octave on the step, and move down</source>
+        <translation>Eine Note der oberen Oktave auf den Schritt schreiben und eine Zeile weiter</translation>
+    </message>
+    <message>
+        <source>Move the octave the note keys write in</source>
+        <translation>Die Oktave verschieben, in die die Notentasten schreiben</translation>
+    </message>
+    <message>
+        <source>Write on the next / previous track's channel</source>
+        <translation>Auf den Kanal der nächsten / vorherigen Spur schreiben</translation>
+    </message>
+    <message>
         <source>Arrow keys</source>
         <translation>Pfeiltasten</translation>
     </message>
@@ -507,52 +747,224 @@
         <translation>Den Schrittcursor bewegen</translation>
     </message>
     <message>
-        <source>Transpose the step by a semitone</source>
-        <translation>Den Schritt um einen Halbton transponieren</translation>
-    </message>
-    <message>
-        <source>Transpose the step by an octave</source>
-        <translation>Den Schritt um eine Oktave transponieren</translation>
-    </message>
-    <message>
-        <source>Change the tracker entry octave</source>
-        <translation>Die Eingabeoktave des Trackers ändern</translation>
-    </message>
-    <message>
-        <source>Next / previous tracker channel</source>
-        <translation>Nächster / vorheriger Tracker-Kanal</translation>
-    </message>
-    <message>
         <source>Backspace or Delete</source>
         <translation>Rücktaste oder Entf</translation>
-    </message>
-    <message>
-        <source>Clear a tracker row</source>
-        <translation>Eine Trackerzeile leeren</translation>
     </message>
     <message>
         <source>Push later rows down / pull them up</source>
         <translation>Spätere Zeilen nach unten schieben / hochziehen</translation>
     </message>
     <message>
-        <source>Alt+arrows</source>
-        <translation>Alt+Pfeile</translation>
+        <source>1 everything, 2 step grid, 3 tracker, 4 piano roll, 5 score, 6 keyboards, 7 scene launcher, 8 versions, 9 song notes</source>
+        <translation>1 alles, 2 Schrittraster, 3 Tracker, 4 Pianorolle, 5 Noten, 6 Tastaturen, 7 Szenen-Launcher, 8 Versionen, 9 Notizen zum Song</translation>
     </message>
     <message>
-        <source>Nudge micro-timing and note length</source>
-        <translation>Mikro-Timing und Notenlänge verschieben</translation>
+        <source>Click or drag steps</source>
+        <translation>Schritte klicken oder ziehen</translation>
     </message>
     <message>
-        <source>Copy / paste the selected step</source>
-        <translation>Den gewählten Schritt kopieren / einfügen</translation>
+        <source>Paint them; from a lit step, clear them</source>
+        <translation>Malen; ab einem gesetzten Schritt löschen</translation>
     </message>
     <message>
-        <source>Duplicate the step onto the next row</source>
-        <translation>Den Schritt in die nächste Zeile duplizieren</translation>
+        <source>Right-drag steps</source>
+        <translation>Schritte mit rechts ziehen</translation>
     </message>
     <message>
-        <source>Toggle a step</source>
-        <translation>Einen Schritt umschalten</translation>
+        <source>Erase them</source>
+        <translation>Löschen</translation>
+    </message>
+    <message>
+        <source>Split the chosen clip, or the one under the playhead, at the playhead</source>
+        <translation>Den gewählten Clip oder den unter der Abspielposition an der Abspielposition teilen</translation>
+    </message>
+    <message>
+        <source>Join the chosen clip to the piece it continues or that continues it</source>
+        <translation>Den gewählten Clip mit dem Stück verbinden, das er fortsetzt oder das ihn fortsetzt</translation>
+    </message>
+    <message>
+        <source>Loop the chosen clip, or the playhead's bar; again to stop</source>
+        <translation>Den gewählten Clip oder den Takt der Abspielposition loopen; erneut zum Beenden</translation>
+    </message>
+    <message>
+        <source>CHOSEN NOTES</source>
+        <translation>GEWÄHLTE NOTEN</translation>
+    </message>
+    <message>
+        <source>Shift-click a key</source>
+        <translation>Umschalt-Klick auf eine Taste</translation>
+    </message>
+    <message>
+        <source>Choose every note of that pitch</source>
+        <translation>Jede Note dieser Tonhöhe wählen</translation>
+    </message>
+    <message>
+        <source>Choose every note / the rest</source>
+        <translation>Jede Note / die übrigen wählen</translation>
+    </message>
+    <message>
+        <source>Transpose the chosen notes, or the step, by a semitone / an octave</source>
+        <translation>Die gewählten Noten oder den Schritt um einen Halbton / eine Oktave transponieren</translation>
+    </message>
+    <message>
+        <source>Remove the chosen clip or notes, or clear the row</source>
+        <translation>Den gewählten Clip oder die gewählten Noten entfernen oder die Zeile leeren</translation>
+    </message>
+    <message>
+        <source>Make the chosen notes, or the step, a step longer / shorter</source>
+        <translation>Die gewählten Noten oder den Schritt um einen Schritt verlängern / verkürzen</translation>
+    </message>
+    <message>
+        <source>Nudge the chosen notes or the step a tick, or move the chosen clip a bar</source>
+        <translation>Die gewählten Noten oder den Schritt um einen Tick verschieben, oder den gewählten Clip um einen Takt</translation>
+    </message>
+    <message>
+        <source>Copy / paste what was chosen last: a clip, notes or the step</source>
+        <translation>Kopieren / einfügen, was zuletzt gewählt wurde: einen Clip, Noten oder den Schritt</translation>
+    </message>
+    <message>
+        <source>Repeat what was chosen last after itself: the step, the notes or the clip</source>
+        <translation>Das zuletzt Gewählte hinter sich wiederholen: den Schritt, die Noten oder den Clip</translation>
+    </message>
+    <message>
+        <source>Toggle steps 1 to 16</source>
+        <translation>Schritte 1 bis 16 umschalten</translation>
+    </message>
+    <message>
+        <source>Let go of the chosen clip or notes, or stop MIDI learn</source>
+        <translation>Den gewählten Clip oder die gewählten Noten loslassen, oder MIDI-Learn beenden</translation>
+    </message>
+    <message>
+        <source>CLIPS</source>
+        <translation>CLIPS</translation>
+    </message>
+    <message>
+        <source>TRACKS</source>
+        <translation>SPUREN</translation>
+    </message>
+    <message>
+        <source>New instrument track</source>
+        <translation>Neue Instrumentenspur</translation>
+    </message>
+    <message>
+        <source>TRACK NAME</source>
+        <translation>SPURNAME</translation>
+    </message>
+    <message>
+        <source>After a click on a track's name</source>
+        <translation>Nach einem Klick auf den Namen einer Spur</translation>
+    </message>
+    <message>
+        <source>Mute that track</source>
+        <translation>Diese Spur stummschalten</translation>
+    </message>
+    <message>
+        <source>Solo that track</source>
+        <translation>Diese Spur solo schalten</translation>
+    </message>
+    <message>
+        <source>Arm that track to record</source>
+        <translation>Diese Spur zur Aufnahme scharf schalten</translation>
+    </message>
+    <message>
+        <source>Walk to the track above / below, keeping these keys</source>
+        <translation>Zur Spur darüber / darunter gehen, mit diesen Tasten</translation>
+    </message>
+    <message>
+        <source>Rename that track</source>
+        <translation>Diese Spur umbenennen</translation>
+    </message>
+    <message>
+        <source>Give these keys back to the notes</source>
+        <translation>Diese Tasten den Noten zurückgeben</translation>
+    </message>
+    <message>
+        <source>VIEWS</source>
+        <translation>ANSICHTEN</translation>
+    </message>
+    <message>
+        <source>SETTINGS; again to go back</source>
+        <translation>EINSTELLUNGEN; erneut zurück</translation>
+    </message>
+    <message>
+        <source>MOUSE</source>
+        <translation>MAUS</translation>
+    </message>
+    <message>
+        <source>Shift-click a note</source>
+        <translation>Umschalt-Klick auf eine Note</translation>
+    </message>
+    <message>
+        <source>Choose it in the piano roll, or let it go</source>
+        <translation>Sie in der Pianorolle wählen oder loslassen</translation>
+    </message>
+    <message>
+        <source>Click an empty bar</source>
+        <translation>Klick auf einen leeren Takt</translation>
+    </message>
+    <message>
+        <source>Place the open pattern on every track; Ctrl-click on one</source>
+        <translation>Das offene Pattern auf jede Spur setzen; Strg-Klick auf eine</translation>
+    </message>
+    <message>
+        <source>Drag a clip</source>
+        <translation>Einen Clip ziehen</translation>
+    </message>
+    <message>
+        <source>Move it; with Ctrl, copy it</source>
+        <translation>Ihn verschieben; mit Strg kopieren</translation>
+    </message>
+    <message>
+        <source>Double-click a name</source>
+        <translation>Doppelklick auf einen Namen</translation>
+    </message>
+    <message>
+        <source>Rename the track or pattern</source>
+        <translation>Die Spur oder das Pattern umbenennen</translation>
+    </message>
+    <message>
+        <source>Right-click a name</source>
+        <translation>Rechtsklick auf einen Namen</translation>
+    </message>
+    <message>
+        <source>Open the track's or pattern's menu</source>
+        <translation>Das Menü der Spur oder des Patterns öffnen</translation>
+    </message>
+    <message>
+        <source>DIALS AND FADERS</source>
+        <translation>REGLER UND FADER</translation>
+    </message>
+    <message>
+        <source>Drag the handle</source>
+        <translation>Am Griff ziehen</translation>
+    </message>
+    <message>
+        <source>Move it from where it is, without a jump</source>
+        <translation>Von seiner Stelle aus bewegen, ohne Sprung</translation>
+    </message>
+    <message>
+        <source>Shift-drag</source>
+        <translation>Umschalt-Ziehen</translation>
+    </message>
+    <message>
+        <source>Move it finely, at a tenth; Shift may come and go mid-drag</source>
+        <translation>Fein bewegen, mit einem Zehntel; Umschalt darf mitten im Ziehen kommen und gehen</translation>
+    </message>
+    <message>
+        <source>Double-click</source>
+        <translation>Doppelklick</translation>
+    </message>
+    <message>
+        <source>Put it back to its default (0 dB, centre, send off)</source>
+        <translation>Auf den Grundwert zurücksetzen (0 dB, Mitte, Send aus)</translation>
+    </message>
+    <message>
+        <source>Double-click a readout</source>
+        <translation>Doppelklick auf eine Anzeige</translation>
+    </message>
+    <message>
+        <source>Type a value: Return applies it, Escape lets it go</source>
+        <translation>Einen Wert eintippen: Eingabe übernimmt ihn, Esc verwirft ihn</translation>
     </message>
     <message>
         <source>FILE</source>
@@ -571,8 +983,8 @@
         <translation>Neues Fenster / in neuem Fenster öffnen</translation>
     </message>
     <message>
-        <source>Bounce the arrangement to disk</source>
-        <translation>Das Arrangement auf die Platte bouncen</translation>
+        <source>Bounce the arrangement to disk (it was Ctrl+E, which now splits)</source>
+        <translation>Das Arrangement auf die Platte bouncen (früher Strg+E, das jetzt teilt)</translation>
     </message>
     <message>
         <source>Undo / redo</source>
@@ -599,8 +1011,20 @@
         <translation>Den Assistenten fragen</translation>
     </message>
     <message>
-        <source>Start or leave the guided tour</source>
-        <translation>Die Tour starten oder verlassen</translation>
+        <source>Escape in a field</source>
+        <translation>Esc in einem Feld</translation>
+    </message>
+    <message>
+        <source>Hand the keyboard back to the editors</source>
+        <translation>Die Tastatur an die Editoren zurückgeben</translation>
+    </message>
+    <message>
+        <source>Start the guided tour; during it, ask a question</source>
+        <translation>Die Tour starten; währenddessen eine Frage stellen</translation>
+    </message>
+    <message>
+        <source>No key does that</source>
+        <translation>Keine Taste tut das</translation>
     </message>
     <message>
         <source>Show or hide these keys</source>
@@ -609,6 +1033,10 @@
     <message>
         <source>KEYS</source>
         <translation>TASTEN</translation>
+    </message>
+    <message>
+        <source>Find a key or what it does</source>
+        <translation>Eine Taste suchen oder was sie tut</translation>
     </message>
     <message>
         <source>Close</source>
@@ -688,6 +1116,10 @@
         <translation>LOOP</translation>
     </message>
     <message>
+        <source>Loop from IN to OUT (Ctrl+Shift+L loops the chosen clip)</source>
+        <translation>Von EIN bis AUS loopen (Strg+Umschalt+L loopt den gewählten Clip)</translation>
+    </message>
+    <message>
         <source>IN</source>
         <translation>EIN</translation>
     </message>
@@ -706,6 +1138,10 @@
     <message>
         <source>SPLIT</source>
         <translation>TEILEN</translation>
+    </message>
+    <message>
+        <source>Split the selected track's takes at the playhead (Ctrl+E splits a clip)</source>
+        <translation>Die Takes der gewählten Spur an der Abspielposition teilen (Strg+E teilt einen Clip)</translation>
     </message>
 </context>
 <context>
@@ -903,12 +1339,40 @@
         <translation>Den Song für eine andere DAW exportieren</translation>
     </message>
     <message>
+        <source>No room to repeat the chosen notes in this part</source>
+        <translation>In diesem Part ist kein Platz, die gewählten Noten zu wiederholen</translation>
+    </message>
+    <message>
+        <source>No room after this clip on %1</source>
+        <translation>Kein Platz hinter diesem Clip auf %1</translation>
+    </message>
+    <message>
+        <source>The playhead is not inside a clip on %1</source>
+        <translation>Die Abspielposition liegt in keinem Clip auf %1</translation>
+    </message>
+    <message>
+        <source>The playhead is not inside the chosen clip</source>
+        <translation>Die Abspielposition liegt nicht im gewählten Clip</translation>
+    </message>
+    <message>
+        <source>A one-bar clip has no bar line inside it to split at</source>
+        <translation>Ein eintaktiger Clip hat keinen Taktstrich, an dem er sich teilen ließe</translation>
+    </message>
+    <message>
+        <source>A clip splits after its first bar: move the playhead later</source>
+        <translation>Ein Clip teilt sich erst nach seinem ersten Takt: die Abspielposition weiter nach hinten setzen</translation>
+    </message>
+    <message>
+        <source>Only clips of the same pattern, end to end, join</source>
+        <translation>Nur Clips desselben Patterns, die lückenlos aneinander stoßen, lassen sich verbinden</translation>
+    </message>
+    <message>
         <source>DEVICES</source>
         <translation>GERÄTE</translation>
     </message>
     <message>
-        <source>SPACE play  |  HOME rewind  |  ARROWS move  |  SHIFT+UP/DOWN transpose  |  INSERT push  |  ALT nudge  |  CTRL+D duplicate  |  CTRL+M mute  |  CTRL+L solo</source>
-        <translation>LEER spielt  |  POS1 zurück  |  PFEILE bewegen  |  UMSCH+AUF/AB transponiert  |  EINFG schiebt  |  ALT verrückt  |  STRG+D dupliziert  |  STRG+M stumm  |  STRG+L solo</translation>
+        <source>Settings (Ctrl+,)</source>
+        <translation>Einstellungen (Strg+,)</translation>
     </message>
     <message>
         <source>Keyboard shortcuts (Ctrl+/)</source>
@@ -969,6 +1433,10 @@
         <source>Click level %1 dB</source>
         <translation>Klick-Pegel %1 dB</translation>
     </message>
+    <message>
+        <source>CLICK LEVEL</source>
+        <translation>KLICKPEGEL</translation>
+    </message>
 </context>
 <context>
     <name>MixerPanel</name>
@@ -985,7 +1453,7 @@
         <translation> · %1 AUSF.</translation>
     </message>
     <message>
-        <source>The share of each audio block&apos;s time the mix takes to render, at its recent worst. Past 100% the device runs dry and drops out; a larger buffer in SETTINGS gives it more time.</source>
+        <source>The share of each audio block's time the mix takes to render, at its recent worst. Past 100% the device runs dry and drops out; a larger buffer in SETTINGS gives it more time.</source>
         <translation>Der Anteil der Zeit jedes Audioblocks, den der Mix zum Rendern braucht, zuletzt im schlechtesten Fall. Über 100% läuft das Gerät leer und setzt aus; ein größerer Puffer in EINSTELLUNGEN gibt ihm mehr Zeit.</translation>
     </message>
     <message>
@@ -1160,7 +1628,7 @@
         <translation>HUMAN</translation>
     </message>
     <message>
-        <source>Loosen every step&apos;s timing (±8 ticks) and velocity (±0.08).</source>
+        <source>Loosen every step's timing (±8 ticks) and velocity (±0.08).</source>
         <translation>Timing (±8 Ticks) und Anschlag (±0,08) jedes Schritts lockern.</translation>
     </message>
 </context>
@@ -1196,7 +1664,7 @@
 <context>
     <name>PluginEditorButton</name>
     <message>
-        <source>Open the instrument&apos;s own window</source>
+        <source>Open the instrument's own window</source>
         <translation>Das eigene Fenster des Instruments öffnen</translation>
     </message>
 </context>
@@ -1215,16 +1683,32 @@
         <translation>NEU</translation>
     </message>
     <message>
+        <source>Start a new session (Ctrl+N)</source>
+        <translation>Eine neue Session beginnen (Strg+N)</translation>
+    </message>
+    <message>
         <source>OPEN</source>
         <translation>ÖFFNEN</translation>
+    </message>
+    <message>
+        <source>Open a project (Ctrl+O)</source>
+        <translation>Ein Projekt öffnen (Strg+O)</translation>
     </message>
     <message>
         <source>SAVE</source>
         <translation>SICHERN</translation>
     </message>
     <message>
+        <source>Save (Ctrl+S)</source>
+        <translation>Sichern (Strg+S)</translation>
+    </message>
+    <message>
         <source>SAVE AS</source>
         <translation>SICHERN ALS</translation>
+    </message>
+    <message>
+        <source>Save to a new file (Ctrl+Shift+S)</source>
+        <translation>In eine neue Datei sichern (Strg+Umschalt+S)</translation>
     </message>
     <message>
         <source>+ WINDOW</source>
@@ -1251,6 +1735,10 @@
         <translation>BOUNCE</translation>
     </message>
     <message>
+        <source>Bounce the arrangement to disk (Ctrl+Shift+R)</source>
+        <translation>Das Arrangement auf die Platte bouncen (Strg+Umschalt+R)</translation>
+    </message>
+    <message>
         <source>STEMS</source>
         <translation>STEMS</translation>
     </message>
@@ -1267,7 +1755,7 @@
         <translation>NUR LOOP</translation>
     </message>
     <message>
-        <source>Export only the loop&apos;s bars, from IN to OUT</source>
+        <source>Export only the loop's bars, from IN to OUT</source>
         <translation>Nur die Takte des Loops exportieren, von EIN bis AUS</translation>
     </message>
     <message>
@@ -1348,7 +1836,7 @@
         <translation>Ein Sample laden</translation>
     </message>
     <message>
-        <source>Import a multi-sampled instrument (key and layer from each file&apos;s name)</source>
+        <source>Import a multi-sampled instrument (key and layer from each file's name)</source>
         <translation>Ein Multisample-Instrument importieren (Taste und Schicht aus jedem Dateinamen)</translation>
     </message>
     <message>
@@ -1501,7 +1989,7 @@
         <translation>EINSTELLUNGEN</translation>
     </message>
     <message>
-        <source>this machine&apos;s · remembered between launches, not saved with the song</source>
+        <source>this machine's · remembered between launches, not saved with the song</source>
         <translation>für diesen Rechner · bleibt zwischen Starts erhalten, wird nicht mit dem Song gesichert</translation>
     </message>
     <message>
@@ -1633,6 +2121,14 @@
         <translation>an: ein Fenster mit Platz für beide Leisten neben den Editoren dockt sie an; aus: sie blenden sich bei jeder Breite aus</translation>
     </message>
     <message>
+        <source>HINT LINE</source>
+        <translation>HINWEISZEILE</translation>
+    </message>
+    <message>
+        <source>SHOW</source>
+        <translation>ZEIGEN</translation>
+    </message>
+    <message>
         <source>THEME</source>
         <translation>DESIGN</translation>
     </message>
@@ -1645,7 +2141,7 @@
         <translation>HELL</translation>
     </message>
     <message>
-        <source>SYSTEM follows the desktop&apos;s light or dark setting</source>
+        <source>SYSTEM follows the desktop's light or dark setting</source>
         <translation>SYSTEM folgt der hellen oder dunklen Einstellung des Desktops</translation>
     </message>
     <message>
@@ -1653,7 +2149,7 @@
         <translation>SPRACHE</translation>
     </message>
     <message>
-        <source>SYSTEM follows the desktop&apos;s language, in English where there is no translation</source>
+        <source>SYSTEM follows the desktop's language, in English where there is no translation</source>
         <translation>SYSTEM folgt der Sprache des Desktops, auf Englisch, wo es keine Übersetzung gibt</translation>
     </message>
     <message>
@@ -1665,8 +2161,12 @@
         <translation>ZURÜCKSETZEN</translation>
     </message>
     <message>
-        <source>drag a panel&apos;s grip in the left margin to move it, the gap under it to size it, and a bar&apos;s inner edge to widen it</source>
+        <source>drag a panel's grip in the left margin to move it, the gap under it to size it, and a bar's inner edge to widen it</source>
         <translation>den Griff eines Bereichs am linken Rand ziehen, um ihn zu verschieben, die Lücke darunter, um seine Größe zu ändern, und die Innenkante einer Leiste, um sie zu verbreitern</translation>
+    </message>
+    <message>
+        <source>says what the pointer rests on, and lights what Shift, Ctrl or Alt does there; off, Ctrl+/ lists every gesture</source>
+        <translation>sagt, worauf der Zeiger ruht, und zeigt, was Umschalt, Strg oder Alt dort tun; aus: Strg+/ listet jede Geste</translation>
     </message>
     <message>
         <source>PROJECT</source>
@@ -1696,6 +2196,245 @@
         <source>unsaved work is copied aside this often, and offered back after a crash</source>
         <translation>Ungesichertes wird so oft beiseitegelegt und nach einem Absturz wieder angeboten</translation>
     </message>
+    <message>
+        <source>NOTE FX</source>
+        <translation>NOTEN-FX</translation>
+    </message>
+    <message>
+        <source>STYLE</source>
+        <translation>STIL</translation>
+    </message>
+    <message>
+        <source>fire, lightning, water, a tornado, or an 8-bit star over every key you play</source>
+        <translation>Feuer, Blitz, Wasser, ein Tornado oder ein 8-Bit-Stern über jeder gespielten Taste</translation>
+    </message>
+    <message>
+        <source>KNOBS</source>
+        <translation>REGLER</translation>
+    </message>
+    <message>
+        <source>INTENSITY</source>
+        <translation>STÄRKE</translation>
+    </message>
+    <message>
+        <source>SIZE</source>
+        <translation>GRÖSSE</translation>
+    </message>
+    <message>
+        <source>DECAY</source>
+        <translation>ABKLINGEN</translation>
+    </message>
+    <message>
+        <source>how many, how far, how long</source>
+        <translation>wie viele, wie weit, wie lange</translation>
+    </message>
+    <message>
+        <source>PULSE</source>
+        <translation>PULS</translation>
+    </message>
+    <message>
+        <source>BEAT FLASH</source>
+        <translation>BEAT-BLITZ</translation>
+    </message>
+    <message>
+        <source>a faint flash over the keys on every beat while the song plays; off as it ships</source>
+        <translation>ein leichtes Aufblitzen über den Tasten auf jedem Schlag, während der Song spielt; ab Werk aus</translation>
+    </message>
+</context>
+<context>
+    <name>SongModel</name>
+    <message>
+        <source>Clip split</source>
+        <translation>Clip geteilt</translation>
+    </message>
+    <message>
+        <source>Clip placed</source>
+        <translation>Clip gesetzt</translation>
+    </message>
+    <message>
+        <source>Clips joined</source>
+        <translation>Clips verbunden</translation>
+    </message>
+    <message>
+        <source>Clip removed</source>
+        <translation>Clip entfernt</translation>
+    </message>
+    <message>
+        <source>Clip moved</source>
+        <translation>Clip verschoben</translation>
+    </message>
+    <message>
+        <source>Clip lengthened</source>
+        <translation>Clip verlängert</translation>
+    </message>
+    <message>
+        <source>Clip shortened</source>
+        <translation>Clip gekürzt</translation>
+    </message>
+    <message>
+        <source>%1 instrument changed</source>
+        <translation>Instrument von %1 geändert</translation>
+    </message>
+    <message>
+        <source>%1 effect added</source>
+        <translation>Effekt auf %1 hinzugefügt</translation>
+    </message>
+    <message>
+        <source>%1 effect removed</source>
+        <translation>Effekt von %1 entfernt</translation>
+    </message>
+    <message>
+        <source>%1 effect changed</source>
+        <translation>Effekt von %1 geändert</translation>
+    </message>
+    <message>
+        <source>%1 mix changed</source>
+        <translation>Mix von %1 geändert</translation>
+    </message>
+    <message>
+        <source>%1 send changed</source>
+        <translation>Send von %1 geändert</translation>
+    </message>
+    <message>
+        <source>%1 arpeggiator changed</source>
+        <translation>Arpeggiator von %1 geändert</translation>
+    </message>
+    <message>
+        <source>%1 colour changed</source>
+        <translation>Farbe von %1 geändert</translation>
+    </message>
+    <message>
+        <source>%1 automation edited</source>
+        <translation>Automation von %1 bearbeitet</translation>
+    </message>
+    <message>
+        <source>%1 automation mode changed</source>
+        <translation>Automationsmodus von %1 geändert</translation>
+    </message>
+    <message>
+        <source>%1 frozen</source>
+        <translation>%1 eingefroren</translation>
+    </message>
+    <message>
+        <source>%1 unfrozen</source>
+        <translation>%1 aufgetaut</translation>
+    </message>
+    <message>
+        <source>%1 output changed</source>
+        <translation>Ausgang von %1 geändert</translation>
+    </message>
+    <message>
+        <source>Track added</source>
+        <translation>Spur hinzugefügt</translation>
+    </message>
+    <message>
+        <source>Track deleted</source>
+        <translation>Spur gelöscht</translation>
+    </message>
+    <message>
+        <source>Tracks reordered</source>
+        <translation>Spuren umsortiert</translation>
+    </message>
+    <message>
+        <source>Track renamed %1</source>
+        <translation>Spur umbenannt in %1</translation>
+    </message>
+    <message>
+        <source>Pattern added</source>
+        <translation>Pattern hinzugefügt</translation>
+    </message>
+    <message>
+        <source>Pattern deleted</source>
+        <translation>Pattern gelöscht</translation>
+    </message>
+    <message>
+        <source>Note added</source>
+        <translation>Note hinzugefügt</translation>
+    </message>
+    <message>
+        <source>%1 notes added</source>
+        <translation>%1 Noten hinzugefügt</translation>
+    </message>
+    <message>
+        <source>Note removed</source>
+        <translation>Note entfernt</translation>
+    </message>
+    <message>
+        <source>%1 notes removed</source>
+        <translation>%1 Noten entfernt</translation>
+    </message>
+    <message>
+        <source>Meter changed</source>
+        <translation>Taktart geändert</translation>
+    </message>
+    <message>
+        <source>Pattern length changed</source>
+        <translation>Patternlänge geändert</translation>
+    </message>
+    <message>
+        <source>Audio clip edited</source>
+        <translation>Audioclip bearbeitet</translation>
+    </message>
+    <message>
+        <source>Tempo changed</source>
+        <translation>Tempo geändert</translation>
+    </message>
+    <message>
+        <source>Master level changed</source>
+        <translation>Master-Pegel geändert</translation>
+    </message>
+    <message>
+        <source>Return tracks changed</source>
+        <translation>Return-Spuren geändert</translation>
+    </message>
+    <message>
+        <source>Master effects changed</source>
+        <translation>Master-Effekte geändert</translation>
+    </message>
+    <message>
+        <source>Pattern renamed %1</source>
+        <translation>Pattern umbenannt in %1</translation>
+    </message>
+    <message>
+        <source>Key or meter of %1 changed</source>
+        <translation>Tonart oder Taktart von %1 geändert</translation>
+    </message>
+    <message>
+        <source>Swing changed</source>
+        <translation>Swing geändert</translation>
+    </message>
+    <message>
+        <source>Tuning or scale changed</source>
+        <translation>Stimmung oder Skala geändert</translation>
+    </message>
+    <message>
+        <source>Modulation changed</source>
+        <translation>Modulation geändert</translation>
+    </message>
+    <message>
+        <source>Scenes changed</source>
+        <translation>Szenen geändert</translation>
+    </message>
+    <message>
+        <source>Controller mapping changed</source>
+        <translation>Controller-Zuordnung geändert</translation>
+    </message>
+    <message>
+        <source>Song notes edited</source>
+        <translation>Songnotizen bearbeitet</translation>
+    </message>
+    <message>
+        <source>Notes edited</source>
+        <translation>Noten bearbeitet</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Start</translation>
+    </message>
+    <message>
+        <source>Song cleared</source>
+        <translation>Song geleert</translation>
+    </message>
 </context>
 <context>
     <name>StepEditors</name>
@@ -1708,8 +2447,36 @@
         <translation>FOLGEN</translation>
     </message>
     <message>
-        <source>click toggles  |  shift-click selects  |  CTRL-click seeks  |  CTRL+1..0 toggles</source>
-        <translation>Klick schaltet  |  Umschalt-Klick wählt  |  STRG-Klick springt  |  STRG+1..0 schaltet</translation>
+        <source>paints</source>
+        <translation>malt</translation>
+    </message>
+    <message>
+        <source>erases</source>
+        <translation>löscht</translation>
+    </message>
+    <message>
+        <source>puts cursor</source>
+        <translation>setzt Cursor</translation>
+    </message>
+    <message>
+        <source>plays from</source>
+        <translation>spielt ab hier</translation>
+    </message>
+    <message>
+        <source>TRACK LIST</source>
+        <translation>SPURLISTE</translation>
+    </message>
+    <message>
+        <source>TRACK</source>
+        <translation>SPUR</translation>
+    </message>
+    <message>
+        <source>selects</source>
+        <translation>wählt</translation>
+    </message>
+    <message>
+        <source>menu</source>
+        <translation>Menü</translation>
     </message>
     <message>
         <source>TRACKER</source>
@@ -1724,8 +2491,24 @@
         <translation>OKT+</translation>
     </message>
     <message>
-        <source>TYPE ZSXDCVGBHNJM  ·  TAB CHANNEL  ·  DRAG VEL/FX</source>
-        <translation>TIPPE ZSXDCVGBHNJM  ·  TAB KANAL  ·  ZIEHE VEL/FX</translation>
+        <source>writes or picks</source>
+        <translation>schreibt, wählt</translation>
+    </message>
+    <message>
+        <source>drag ↕</source>
+        <translation>↕ ziehen</translation>
+    </message>
+    <message>
+        <source>changes value</source>
+        <translation>ändert Wert</translation>
+    </message>
+    <message>
+        <source>clears</source>
+        <translation>leert</translation>
+    </message>
+    <message>
+        <source>next channel</source>
+        <translation>nächster Kanal</translation>
     </message>
     <message>
         <source>ROW</source>
@@ -1736,12 +2519,80 @@
         <translation>PIANOROLLE</translation>
     </message>
     <message>
-        <source>drag draws  |  drag a note to move  |  drag its end to lengthen  |  right-click erases  |  Shift chooses several</source>
-        <translation>Ziehen zeichnet  |  Note ziehen verschiebt  |  ihr Ende ziehen verlängert  |  Rechtsklick löscht  |  Umschalt wählt mehrere</translation>
+        <source>sets velocity</source>
+        <translation>stellt Anschlag</translation>
+    </message>
+    <message>
+        <source>drag a point</source>
+        <translation>Punkt ziehen</translation>
     </message>
     <message>
         <source> KEYS</source>
         <translation> TASTEN</translation>
+    </message>
+    <message>
+        <source>types notes</source>
+        <translation>tippt Noten</translation>
+    </message>
+    <message>
+        <source>moves octave</source>
+        <translation>wechselt Oktave</translation>
+    </message>
+    <message>
+        <source>KEYS</source>
+        <translation>TASTEN</translation>
+    </message>
+    <message>
+        <source>plays it</source>
+        <translation>spielt sie</translation>
+    </message>
+    <message>
+        <source>chooses its notes</source>
+        <translation>wählt ihre Noten</translation>
+    </message>
+    <message>
+        <source>scrolls</source>
+        <translation>scrollt</translation>
+    </message>
+    <message>
+        <source>by octave</source>
+        <translation>oktavweise</translation>
+    </message>
+    <message>
+        <source>zooms keys</source>
+        <translation>zoomt Tasten</translation>
+    </message>
+    <message>
+        <source>draws</source>
+        <translation>zeichnet</translation>
+    </message>
+    <message>
+        <source>drag a note</source>
+        <translation>Note ziehen</translation>
+    </message>
+    <message>
+        <source>moves it</source>
+        <translation>verschiebt</translation>
+    </message>
+    <message>
+        <source>drag its end</source>
+        <translation>Ende ziehen</translation>
+    </message>
+    <message>
+        <source>lengthens</source>
+        <translation>verlängert</translation>
+    </message>
+    <message>
+        <source>chooses</source>
+        <translation>wählt</translation>
+    </message>
+    <message>
+        <source>chooses a band</source>
+        <translation>wählt Bereich</translation>
+    </message>
+    <message>
+        <source>zooms steps</source>
+        <translation>zoomt Schritte</translation>
     </message>
     <message>
         <source>CTRL</source>
@@ -1754,14 +2605,6 @@
     <message>
         <source>select a note to draw its own expression</source>
         <translation>eine Note wählen, um ihren Ausdruck zu zeichnen</translation>
-    </message>
-    <message>
-        <source>drag sets each note&apos;s velocity</source>
-        <translation>Ziehen setzt den Anschlag jeder Note</translation>
-    </message>
-    <message>
-        <source>drag draws  |  drag a point to move  |  right-click erases</source>
-        <translation>Ziehen zeichnet  |  Punkt ziehen verschiebt  |  Rechtsklick löscht</translation>
     </message>
     <message>
         <source> PTS</source>
@@ -1789,6 +2632,10 @@
         <translation>Abspielen / Pause (Leertaste)</translation>
     </message>
     <message>
+        <source>Record (Ctrl+R): arms and plays; again to disarm</source>
+        <translation>Aufnehmen (Strg+R): scharf schalten und abspielen; erneut zum Entschärfen</translation>
+    </message>
+    <message>
         <source>Arm recording (Ctrl+R)</source>
         <translation>Aufnahme scharf schalten (Strg+R)</translation>
     </message>
@@ -1814,16 +2661,24 @@
         <translation>RÜCK</translation>
     </message>
     <message>
-        <source>Undo (Ctrl+Z). Right-click: every step, branches too (Ctrl+H)</source>
-        <translation>Rückgängig (Strg+Z). Rechtsklick: jeder Schritt, auch Zweige (Strg+H)</translation>
-    </message>
-    <message>
         <source>REDO</source>
         <translation>VOR</translation>
     </message>
     <message>
-        <source>Redo (Ctrl+Shift+Z)</source>
-        <translation>Wiederholen (Strg+Umschalt+Z)</translation>
+        <source>Undo · %1 (Ctrl+Z). Right-click: every step (Ctrl+H)</source>
+        <translation>Rückgängig · %1 (Strg+Z). Rechtsklick: jeder Schritt (Strg+H)</translation>
+    </message>
+    <message>
+        <source>Nothing to undo</source>
+        <translation>Nichts rückgängig zu machen</translation>
+    </message>
+    <message>
+        <source>Redo · %1 (Ctrl+Shift+Z)</source>
+        <translation>Wiederholen · %1 (Strg+Umschalt+Z)</translation>
+    </message>
+    <message>
+        <source>Nothing to redo</source>
+        <translation>Nichts zu wiederholen</translation>
     </message>
     <message>
         <source>Clear the whole song. UNDO brings it back</source>
@@ -1946,6 +2801,46 @@
         <translation>NTZ</translation>
     </message>
     <message>
+        <source>Everything at once</source>
+        <translation>Alles auf einmal</translation>
+    </message>
+    <message>
+        <source>Step grid</source>
+        <translation>Schrittraster</translation>
+    </message>
+    <message>
+        <source>Tracker</source>
+        <translation>Tracker</translation>
+    </message>
+    <message>
+        <source>Piano roll</source>
+        <translation>Pianorolle</translation>
+    </message>
+    <message>
+        <source>Score</source>
+        <translation>Noten</translation>
+    </message>
+    <message>
+        <source>Playable keyboards</source>
+        <translation>Spielbare Tastaturen</translation>
+    </message>
+    <message>
+        <source>Scene launcher</source>
+        <translation>Szenen-Launcher</translation>
+    </message>
+    <message>
+        <source>Saved versions</source>
+        <translation>Gesicherte Versionen</translation>
+    </message>
+    <message>
+        <source>Song notes</source>
+        <translation>Notizen zum Song</translation>
+    </message>
+    <message>
+        <source>%1 (Alt+%2)</source>
+        <translation>%1 (Alt+%2)</translation>
+    </message>
+    <message>
         <source>SCANNING…</source>
         <translation>SUCHT…</translation>
     </message>
@@ -2033,8 +2928,16 @@
 <context>
     <name>ValueDial</name>
     <message>
-        <source>Double-click to reset</source>
-        <translation>Doppelklick setzt zurück</translation>
+        <source>DIAL</source>
+        <translation>REGLER</translation>
+    </message>
+    <message>
+        <source>types a value</source>
+        <translation>tippt einen Wert</translation>
+    </message>
+    <message>
+        <source>Double-click to type a value</source>
+        <translation>Doppelklick, um einen Wert einzutippen</translation>
     </message>
 </context>
 <context>

@@ -15,6 +15,8 @@ namespace blokkily {
 struct Scale {
     std::string name = "Chromatic";
     std::vector<double> cents{}; // empty means every degree of the tuning
+
+    friend bool operator==(const Scale&, const Scale&) = default;
 };
 
 // One chord of a scale, as the degrees it sounds and the numeral it is known by.

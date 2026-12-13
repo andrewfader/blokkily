@@ -1,6 +1,7 @@
 // features/track_list.feature, run by bdd_track_list: the arrangement's track
-// list sized by the pointer at its edge, and a track muted by M after a click on
-// its name and by the right button's menu. Everything is pointer and key events
+// list sized by the pointer at its edge; a track muted, soloed, armed and renamed
+// by M, S, A and F2 after a click on its name, Up and Down walking the tracks;
+// and muted by the right button's menu. Everything is pointer and key events
 // at the real window; a mute is heard through the production render callback.
 #include "verify/harness.hpp"
 
@@ -216,10 +217,10 @@ void run_track_list(VerifyContext& ctx) {
     layout();
     check(!muted(1) && pattern.hasStep(0) && pattern.hasStep(1));
     check(view && !view->property("headerHasKeys").toBool());
-    // A tracker row moved to.
+    // The step cursor moved along (Up and Down walk the tracks instead).
     click(header(1));
     check(view && view->property("headerHasKeys").toBool());
-    ctx.type_key(Qt::Key_Down, QString());
+    ctx.type_key(Qt::Key_Right, QString());
     layout();
     check(view && !view->property("headerHasKeys").toBool());
     const int step = pattern.selectedStep();
@@ -236,7 +237,7 @@ void run_track_list(VerifyContext& ctx) {
     ctx.type_key(Qt::Key_M, QStringLiteral("m"));
     layout();
     check(!muted(1) && pattern.hasStep(next));
-    ctx.reached("track list: M is a note after a note typed, a step moved or a press elsewhere");
+    ctx.reached("track list: M is a note after a note typed, the cursor moved or a press elsewhere");
 
     // ------------------------------------------------- the right button
     // The second track has the notes just typed: out of the way, so what is
@@ -316,6 +317,117 @@ void run_track_list(VerifyContext& ctx) {
     c.togglePlayback();
     (void)ctx.pump();
     ctx.reached("track names in the step grid, tracker, mixer and launcher share M and the track menu");
+
+    // ------------------------------- S solos, A arms, the arrows walk
+    {
+        check(window->setProperty("view", "ALL"));
+        {
+            // Both tracks playing the same notes, so either alone is heard.
+            const auto synth = song.song().tracks.at(0).instrument;
+            auto session = two_tracks();
+            session.clips.push_back({1, 0, 0, 8});
+            for (auto& track : session.tracks) track.instrument = synth;
+            song.replace(std::move(session));
+            c.flushRecompile();
+        }
+        const auto soloed = [&](int track) { return song.song().tracks.at(static_cast<std::size_t>(track)).mix.solo; };
+        const auto armed = [&](int track) { return song.song().tracks.at(static_cast<std::size_t>(track)).input.armed; };
+        const auto has_keys = [&] { return view && view->property("headerHasKeys").toBool(); };
+        song.selectTrack(1);
+        pattern.selectStep(2);
+        layout();
+        c.seekToBar(0);
+        c.togglePlayback();
+        check(heard() > 0.05F);
+        // The second track is heard on its own: with the first muted, it still sounds.
+        song.toggleMute(0);
+        check(heard() > 0.05F);
+        song.toggleMute(0);
+
+        const int rebuilds = c.rebuildCount();
+        const int cursor = pattern.selectedStep();
+        click(header(0));
+        ctx.type_key(Qt::Key_S, QStringLiteral("s"));
+        layout();
+        check(song.selectedTrack() == 0 && soloed(0) && !soloed(1) && has_keys());
+        check(heard() > 0.05F);
+        // Only the first is heard: muted as well, it leaves silence where the
+        // second would still sound.
+        song.toggleMute(0);
+        const float soloed_and_muted = heard();
+        std::cerr << "heard with the first soloed and muted " << soloed_and_muted << '\n';
+        check(soloed_and_muted < 1e-3F);
+        song.toggleMute(0);
+        check(ctx.transport.playing() && c.rebuildCount() == rebuilds);
+        ctx.reached("track list: S after a click on a track's name solos it, heard, without a rebuild");
+
+        ctx.type_key(Qt::Key_A, QStringLiteral("a"));
+        layout();
+        check(armed(0) && has_keys());
+        auto* const arm = ctx.named(QStringLiteral("arm0"));
+        check(arm != nullptr && arm->property("on").toBool());
+        if (ctx.parser.isSet("screenshot")) {
+            const QString path = ctx.parser.value("screenshot");
+            VerifyContext::settle(120);
+            check(ctx.save_screenshot_to(path.left(path.size() - 4) + QStringLiteral("-solo-arm.png")));
+        }
+        ctx.type_key(Qt::Key_A, QStringLiteral("a"));
+        ctx.type_key(Qt::Key_S, QStringLiteral("s"));
+        layout();
+        check(!armed(0) && !soloed(0) && pattern.selectedStep() == cursor);
+        ctx.reached("track list: A arms the track whose name was clicked, and again disarms it");
+
+        // Down walks to the next track and keeps the keys; the cursor stays put.
+        ctx.type_key(Qt::Key_Down, QString());
+        layout();
+        check(song.selectedTrack() == 1 && has_keys());
+        ctx.type_key(Qt::Key_M, QStringLiteral("m"));
+        layout();
+        check(muted(1) && !muted(0) && pattern.selectedStep() == cursor);
+        ctx.type_key(Qt::Key_Down, QString());
+        check(song.selectedTrack() == 1 && has_keys());
+        ctx.reached("track list: Down walks to the next track and keeps the keys, and M mutes it");
+
+        auto* const rename = window->findChild<QObject*>(QStringLiteral("renamePopup"));
+        ctx.type_key(Qt::Key_F2, QString());
+        VerifyContext::settle(50);
+        layout();
+        check(rename && rename->property("opened").toBool() && rename->property("kind").toString() == "TRACK"
+              && rename->property("target").toInt() == 1);
+        ctx.type_key(Qt::Key_Escape, QString());
+        VerifyContext::settle(50);
+        layout();
+        check(rename && !rename->property("opened").toBool() && song.song().tracks.at(1).name == "QUIET");
+        ctx.type_key(Qt::Key_Up, QString());
+        layout();
+        check(song.selectedTrack() == 0 && pattern.selectedStep() == cursor);
+        song.toggleMute(1);
+        ctx.reached("track list: F2 renames the track whose name has the keys, and Up walks back");
+
+        // Escape gives the keys back: M is a note again, and nothing is muted.
+        ctx.type_key(Qt::Key_Escape, QString());
+        layout();
+        check(!has_keys());
+        ctx.type_key(Qt::Key_M, QStringLiteral("m"));
+        layout();
+        check(!muted(0) && !muted(1) && pattern.stepKey(cursor) == 59 && pattern.selectedStep() == cursor + 1);
+        c.undo();
+        pattern.selectStep(cursor);
+        layout();
+        ctx.reached("track list: Escape gives a track name's keys back to the notes");
+
+        // A tracker cell pressed after the name: S is a note there.
+        click(header(0));
+        check(has_keys());
+        click(ctx.named(QStringLiteral("trackerChannel0-2")));
+        check(!has_keys() && pattern.selectedStep() == 2);
+        ctx.type_key(Qt::Key_S, QStringLiteral("s"));
+        layout();
+        check(!soloed(0) && !soloed(1) && pattern.stepKey(2) == 49 && pattern.selectedStep() == 3);
+        c.togglePlayback();
+        (void)ctx.pump();
+        ctx.reached("track list: S is a note after a tracker cell is pressed");
+    }
 
     // ------------------------------------ the bottom edge sizes the lanes
     {

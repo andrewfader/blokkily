@@ -1,5 +1,6 @@
 #include "keyboard_model.hpp"
 #include "app_controller.hpp"
+#include "held_modifiers.hpp"
 #include "llm_model.hpp"
 #include "score_model.hpp"
 #include "../guide/guide_controller.hpp"
@@ -201,6 +202,9 @@ int main(int argc, char* argv[]) {
     // The score view's projection of the canonical pattern: re-spelled on
     // every pattern change; notes entered on the staff go into the pattern.
     ScoreModel score(&pattern, &song);
+    // Made before the engine, so it outlives the window that reads it.
+    HeldModifiers held_modifiers;
+    app.installEventFilter(&held_modifiers);
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("songModel", &song);
     engine.rootContext()->setContextProperty("patternModel", &pattern);
@@ -210,6 +214,8 @@ int main(int argc, char* argv[]) {
     engine.rootContext()->setContextProperty("llmModel", &llm);
     engine.rootContext()->setContextProperty("guideController", &guide);
     engine.rootContext()->setContextProperty("scoreModel", &score);
+    // The hint line lights what a held Shift, Ctrl or Alt unlocks.
+    engine.rootContext()->setContextProperty("heldModifiers", &held_modifiers);
     // A gate drives the rail and the mixer at the canonical 1280 px, where
     // they would auto-hide: it docks them unless it is the gate that proves
     // the auto-hiding (features/window_layout.feature).

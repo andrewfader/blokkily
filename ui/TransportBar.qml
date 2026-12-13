@@ -8,6 +8,8 @@ ToolBar {
     id: root
     // The editors on screen, owned by the window; a chip asks for a change.
     property string view: "ALL"
+    // The views a chip each, in the window's order (Alt+1..9 follows it).
+    property var views: []
     // Where the keyboard goes back to once the tempo has been typed.
     property Item focusHome: null
     signal viewPicked(string name)
@@ -77,8 +79,13 @@ ToolBar {
         // Transport
         RowLayout {
             spacing: 4
+            // The three transport buttons say what they do on the hint line,
+            // as the chips do, and in a tooltip only with the line off.
             Rectangle {
+                id: playButton
                 objectName: "playButton"
+                readonly property string hint: qsTr("Play / pause (Space)")
+                GestureHints { sentence: playButton.hint }
                 implicitWidth: 34; implicitHeight: 28; radius: 4
                 color: transport.playing ? Theme.acid : Theme.raised
                 border.color: transport.playing ? Theme.acid : Theme.line
@@ -88,16 +95,19 @@ ToolBar {
                 MouseArea { id: playMouse; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                     hoverEnabled: true
                     onClicked: appController.togglePlayback() }
-                ToolTip.visible: playMouse.containsMouse; ToolTip.delay: 600
-                ToolTip.text: qsTr("Play / pause (Space)")
+                ToolTip.visible: !Hints.lineShown && playMouse.containsMouse; ToolTip.delay: 600
+                ToolTip.text: hint
                 Accessible.role: Accessible.Button
-                Accessible.name: qsTr("Play / pause (Space)")
+                Accessible.name: hint
                 Accessible.onPressAction: appController.togglePlayback()
             }
             // Arms recording. While the song plays, what a MIDI keyboard
             // plays is written into the pattern under the playhead.
             Rectangle {
+                id: recordButton
                 objectName: "recordButton"
+                readonly property string hint: qsTr("Record (Ctrl+R): arms and plays; again to disarm")
+                GestureHints { sentence: recordButton.hint }
                 property bool armed: appController.recordArmed
                 implicitWidth: 30; implicitHeight: 28; radius: 4
                 color: armed ? Theme.record : Theme.raised
@@ -107,14 +117,17 @@ ToolBar {
                 MouseArea { id: recordMouse; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                     hoverEnabled: true
                     onClicked: appController.pressRecord() }
-                ToolTip.visible: recordMouse.containsMouse; ToolTip.delay: 600
-                ToolTip.text: qsTr("Record (Ctrl+R): arms and plays; again to disarm")
+                ToolTip.visible: !Hints.lineShown && recordMouse.containsMouse; ToolTip.delay: 600
+                ToolTip.text: hint
                 Accessible.role: Accessible.Button
                 Accessible.name: qsTr("Arm recording (Ctrl+R)")
                 Accessible.onPressAction: appController.pressRecord()
             }
             Rectangle {
+                id: rewindButton
                 objectName: "rewindButton"
+                readonly property string hint: qsTr("Back to the start (Home)")
+                GestureHints { sentence: rewindButton.hint }
                 implicitWidth: 30; implicitHeight: 28; radius: 4
                 color: Theme.raised; border.color: Theme.line
                 Label { anchors.centerIn: parent; text: "|<"; color: Theme.ink
@@ -122,10 +135,10 @@ ToolBar {
                 MouseArea { id: rewindMouse; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                     hoverEnabled: true
                     onClicked: appController.rewindPlayback() }
-                ToolTip.visible: rewindMouse.containsMouse; ToolTip.delay: 600
-                ToolTip.text: qsTr("Back to the start (Home)")
+                ToolTip.visible: !Hints.lineShown && rewindMouse.containsMouse; ToolTip.delay: 600
+                ToolTip.text: hint
                 Accessible.role: Accessible.Button
-                Accessible.name: qsTr("Back to the start (Home)")
+                Accessible.name: hint
                 Accessible.onPressAction: appController.rewindPlayback()
             }
         }
@@ -242,13 +255,19 @@ ToolBar {
             // As wide as the widest of the three labels, whatever the language.
             readonly property real chipWidth: Math.ceil(Math.max(historyName.advanceWidth, undoChip.labelWidth,
                                                                  redoChip.labelWidth)) + 12
-            Chip { id: undoChip; objectName: "undoButton"; hint: qsTr("Undo (Ctrl+Z). Right-click: every step, branches too (Ctrl+H)"); text: qsTr("UNDO"); enabled: songModel.canUndo
+            // Each says which step it would take, so an undo is never blind.
+            Chip { id: undoChip; objectName: "undoButton"; text: qsTr("UNDO"); idle: !songModel.canUndo
+                   hint: songModel.undoLabel !== ""
+                         ? qsTr("Undo · %1 (Ctrl+Z). Right-click: every step (Ctrl+H)").arg(songModel.undoLabel)
+                         : qsTr("Nothing to undo")
                    labelPadding: 10; implicitWidth: parent.chipWidth
-                   onClicked: songModel.undo()
+                   onClicked: appController.undo()
                    onRightClicked: root.historyRequested() }
-            Chip { id: redoChip; objectName: "redoButton"; hint: qsTr("Redo (Ctrl+Shift+Z)"); text: qsTr("REDO"); enabled: songModel.canRedo
+            Chip { id: redoChip; objectName: "redoButton"; text: qsTr("REDO"); idle: !songModel.canRedo
+                   hint: songModel.redoLabel !== "" ? qsTr("Redo · %1 (Ctrl+Shift+Z)").arg(songModel.redoLabel)
+                                                    : qsTr("Nothing to redo")
                    labelPadding: 10; implicitWidth: parent.chipWidth
-                   onClicked: songModel.redo() }
+                   onClicked: appController.redo() }
             // Empties the song so the producer can start from nothing; it is one
             // step of history, so the UNDO beside it brings everything back.
             Chip { objectName: "clearButton"; hint: qsTr("Clear the whole song. UNDO brings it back"); text: qsTr("CLEAR", "empty the whole song"); accent: Theme.record
@@ -266,9 +285,10 @@ ToolBar {
             objectName: "viewSwitcher"
             spacing: 2
             Repeater {
-                model: ["ALL", "STEP", "TRACKER", "PIANO", "SCORE", "KEYS", "LAUNCH", "VERSIONS", "NOTES"]
+                model: root.views
                 Chip {
                     required property var modelData
+                    required property int index
                     objectName: "view" + modelData
                     readonly property var names: ({
                         "ALL": qsTr("ALL"), "STEP": qsTr("STEP"), "TRACKER": qsTr("TRACKER"),
@@ -285,6 +305,13 @@ ToolBar {
                         "SCORE": qsTr("SCR", "short view tab"), "KEYS": qsTr("KEY", "short view tab"), "LAUNCH": qsTr("LNC", "short view tab"),
                         "VERSIONS": qsTr("VER", "short view tab"), "NOTES": qsTr("NTS", "short view tab")
                     })
+                    // What the view is, in full, for a chip that may read LNCH.
+                    readonly property var fullNames: ({
+                        "ALL": qsTr("Everything at once"), "STEP": qsTr("Step grid"), "TRACKER": qsTr("Tracker"),
+                        "PIANO": qsTr("Piano roll"), "SCORE": qsTr("Score"), "KEYS": qsTr("Playable keyboards"),
+                        "LAUNCH": qsTr("Scene launcher"), "VERSIONS": qsTr("Saved versions"), "NOTES": qsTr("Song notes")
+                    })
+                    hint: qsTr("%1 (Alt+%2)").arg(fullNames[modelData]).arg(index + 1)
                     readonly property string shown: root.narrow ? shortestNames[modelData]
                                                   : root.cramped ? shortNames[modelData] : names[modelData]
                     text: shown

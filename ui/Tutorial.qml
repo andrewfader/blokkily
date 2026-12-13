@@ -45,7 +45,7 @@ Item {
           keys: "SHIFT = FINE" },
         { target: "viewSwitcher", title: "VIEWS",
           text: qsTr("Step grid, tracker and piano roll are one pattern seen three ways. ALL shows them side by side."),
-          keys: "" },
+          keys: "ALT+1..9" },
         { target: "arrangementView", title: "THE SONG",
           text: qsTr("Patterns placed on bars make the song. Right-click a pattern or a track for its menu."),
           keys: "RIGHT-CLICK" },

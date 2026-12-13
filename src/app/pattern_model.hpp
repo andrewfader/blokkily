@@ -162,9 +162,17 @@ public:
     Q_INVOKABLE int eraseControls(const QString& kind, int controller, int fromTick, int toTick);
 
     Q_INVOKABLE void toggleStep(int step, int key = 60);
+    // Lights `step` with a note at `key`, or clears it, as a stroke of the
+    // pointer across the step grid paints it. False, changing nothing and
+    // taking no step of history, when the step already is that way: a stroke
+    // passing over a step twice never flips it back.
+    Q_INVOKABLE bool setStep(int step, bool on, int key = 60);
     // Toggles a step on track `track`'s part of the open section, from the
     // stem rack: the track is selected, so the editors follow it there.
     Q_INVOKABLE void toggleStemStep(int track, int step, int key = 60);
+    // setStep on track `track`'s part, from a stroke along its rack row; the
+    // track is selected only when its step changes.
+    Q_INVOKABLE bool setStemStep(int track, int step, bool on, int key = 60);
     // Puts the tracker's cursor on row `step` of channel `track`: the track
     // is selected, so every editor and the keys that write follow it there.
     Q_INVOKABLE void selectChannelStep(int track, int step);
@@ -218,6 +226,14 @@ public:
     // lowKey..highKey, alone or added to those chosen; returns how many are.
     Q_INVOKABLE int selectNotesIn(int fromStep, int toStep, int lowKey, int highKey, bool add);
     Q_INVOKABLE int selectAllNotes();
+    // Every note of the open part not chosen becomes chosen, and those that
+    // were are let go; returns how many are chosen now.
+    Q_INVOKABLE int invertNoteSelection();
+    // A key of the roll's keyboard: chooses every note of that pitch beside
+    // those chosen, or, when every one of them already is, lets them go.
+    // isPitchChosen says whether the key has notes and all are chosen.
+    Q_INVOKABLE int togglePitchSelection(int key);
+    Q_INVOKABLE bool isPitchChosen(int key) const;
     Q_INVOKABLE void clearNoteSelection();
     // Each is one step of history. Removes the notes chosen; moves them by
     // `steps` and `keys` together (false, changing nothing, when one would
@@ -228,6 +244,20 @@ public:
     Q_INVOKABLE bool moveSelectedNotes(int steps, int keys);
     Q_INVOKABLE void copySelectedNotes();
     Q_INVOKABLE int pasteNotes(int step);
+    // The note keys, for the notes chosen; each is one step of history.
+    // Nudges each later by `ticks` (earlier when negative) within a step's
+    // reach, ±59; a chord is one trigger, so it moves in time as one. Makes
+    // each `deltaTicks` longer or shorter, between 30 ticks and a bar. Each
+    // answers false, and changes nothing, when nothing chosen would change.
+    Q_INVOKABLE bool nudgeSelectedNotes(int ticks);
+    Q_INVOKABLE bool lengthenSelectedNotes(int deltaTicks);
+    // Repeats the notes chosen straight after themselves: one selection span
+    // later, the span running from the earliest onset to the latest end,
+    // rounded up to whole beats. Copies that would leave the pattern or land
+    // on a note are left out, as for a paste. The copies become the notes
+    // chosen; the note clipboard is left alone. Returns how many landed (0:
+    // nothing changed and no step of history).
+    Q_INVOKABLE int duplicateSelectedNotes();
     Q_INVOKABLE void copySelected();
     Q_INVOKABLE bool pasteSelected();
     // Puts a copy of the selected step onto the next row and moves the cursor
@@ -317,10 +347,16 @@ signals:
     void contentChanged();
     // The cursor moved; the tracker scrolls to it.
     void selectionChanged();
+    // The producer moved the cursor or edited at it, as against a part
+    // opening under the playhead and pulling it back inside a shorter
+    // pattern: what hands the editing keys back from a chosen clip.
+    void cursorUsed();
     // What `selected` reads may differ.
     void selectedChanged();
 
 private:
+    // selectionChanged and cursorUsed: the producer's own cursor move.
+    void announceCursor();
     const blokkily::Trigger* triggerAt(int step) const;
     QVariantList noteExpression() const;
     bool editNoteExpression(const QString& kind, int voice, int fromTick, int toTick,
@@ -351,6 +387,20 @@ private:
     [[nodiscard]] std::optional<blokkily::Trigger> rollNoteTrigger(int step, int key) const;
     // Adds `note` (a one-note trigger) to `step`, beside what sounds there.
     bool insertRollNote(int step, const blokkily::Trigger& note);
+    // Visits each note chosen on the open part that is still there, as
+    // (step, key): the one definition of "the notes chosen" the edits share.
+    void forEachChosenNote(const std::function<void(int step, int key)>& visit) const;
+    // Every note of the open part, as (step, key).
+    [[nodiscard]] std::vector<std::pair<int, int>> allNotes() const;
+    // Runs `edit` as one step of history (or as part of the gesture already
+    // open). Each note it touches moves the cursor there; while it runs, that
+    // move does not let the chosen notes go.
+    void editAsOneStep(const std::function<void()>& edit);
+    // Lays notes (each with its step from `step`) on the pattern as one step
+    // of history, leaving out any that would leave it or land on a note;
+    // returns where those placed landed.
+    std::vector<std::pair<int, int>> placeNotes(const std::vector<std::pair<int, blokkily::Trigger>>& notes,
+                                                int step);
     bool has_clipboard_ = false;
     std::optional<blokkily::Trigger> clipboard_;
     // The roll's window once scrolled: its lowest key and how many keys it

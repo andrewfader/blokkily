@@ -100,9 +100,38 @@ ColumnLayout {
     property int dropStart: -1
     property int dropBars: 1
     property int clipDropTrack: -1
-    // A clip was opened, moved or copied by the pointer: the window's Ctrl+C
-    // then copies it.
+    // A clip was opened, placed, lengthened, moved or copied by the pointer:
+    // the window chooses it, so Delete, Ctrl+C, Ctrl+D and the Alt arrows act
+    // on it. A bar with no clip lets the choice go.
     signal clipChosen(int track, int bar)
+    // What the keys and the pointer do on the lanes now, for the hint line:
+    // what a click on a track's name gave M, else what a chosen clip
+    // answers, else the gestures of the lanes. One list, so whatever shows
+    // it says the same.
+    readonly property var laneGestures: headerHasKeys ? trackKeys
+        : songModel.chosenClip.track !== undefined ? chosenClipKeys : laneClicks
+    readonly property var trackKeys: [
+        { mods: "", act: "M", says: qsTr("mutes") },
+        { mods: "", act: "S", says: qsTr("solos") },
+        { mods: "", act: "A", says: qsTr("arms") },
+        { mods: "", act: "↑/↓", says: qsTr("next track") },
+        { mods: "", act: "F2", says: qsTr("renames") },
+        { mods: "", act: qsTr("Esc"), says: qsTr("lets go") }]
+    readonly property var chosenClipKeys: [
+        { mods: "Ctrl", act: "D", says: qsTr("repeats") },
+        { mods: "Ctrl", act: "E", says: qsTr("splits") },
+        { mods: "Ctrl", act: "J", says: qsTr("joins") },
+        { mods: "", act: qsTr("Del"), says: qsTr("removes") },
+        { mods: "Alt", act: "←/→", says: qsTr("moves") },
+        { mods: "", act: qsTr("Esc"), says: qsTr("lets go") }]
+    readonly property var laneClicks: [
+        { mods: "", act: Hints.click, says: qsTr("places pattern") },
+        { mods: "Ctrl", act: Hints.click, says: qsTr("one stem") },
+        { mods: "Shift", act: Hints.click, says: qsTr("lengthens") },
+        { mods: "Alt", act: Hints.click, says: qsTr("moves here") },
+        { mods: "", act: Hints.drag, says: qsTr("moves clip") },
+        { mods: "Ctrl", act: Hints.drag, says: qsTr("copies clip") },
+        { mods: "", act: Hints.rightClick, says: qsTr("removes") }]
     // The bar under x in the scrolled content (the rows' coordinates).
     function barAtX(x) {
         const count = songModel.bars
@@ -143,16 +172,7 @@ ColumnLayout {
             accessibleLabel: "Zoom the arrangement in"
             enabled: root.zoom < 16
             onClicked: root.setZoom(root.zoom * 1.5) }
-        // The hint gives way first: it elides before anything is pushed off.
-        Label {
-            objectName: "arrangementHint"
-            text: root.headerHasKeys
-                  ? qsTr("M mutes this track  |  right-click for its menu  |  drag the list's edge to size it")
-                  : qsTr("click places on every stem  |  ctrl-click one stem  |  shift-click lengthens  |  alt-click moves  |  right-click removes")
-            color: Theme.muted; font.pixelSize: 9
-            Layout.fillWidth: true; Layout.minimumWidth: 0
-            horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft
-        }
+        Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
         // The song's patterns: its sections, each holding a part for every
         // stem. However many there are, the strip takes only the room its
         // chips need and scrolls beyond that, keeping the open one in view, so
@@ -202,7 +222,7 @@ ColumnLayout {
         // A variation starts as a copy of what is open.
         Chip { objectName: "duplicatePatternButton"; hint: qsTr("Duplicate the open pattern as a variation"); text: qsTr("DUP"); accent: Theme.blue
             onClicked: songModel.duplicatePattern() }
-        Chip { objectName: "addTrackButton"; hint: qsTr("New instrument track"); text: qsTr("+TRK"); accent: Theme.blue
+        Chip { objectName: "addTrackButton"; hint: qsTr("New instrument track (Ctrl+T)"); text: qsTr("+TRK"); accent: Theme.blue
             onClicked: appController.addTrack() }
         Chip { objectName: "addAudioButton"; hint: qsTr("Import an audio file onto a new track"); text: qsTr("+AUD"); accent: Theme.amber
             onClicked: audioClipLane.importToNewTrack() }
@@ -215,6 +235,7 @@ ColumnLayout {
     Rectangle {
         id: arrangementFrame
         objectName: "arrangement"
+        GestureHints { title: qsTr("ARRANGEMENT"); gestures: root.laneGestures }
         Layout.fillWidth: true
         // One lane per track plus the frame, so the timeline
         // takes only the room it needs and the editors keep
@@ -333,6 +354,13 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 14
                 spacing: 2
+                GestureHints {
+                    title: qsTr("RULER")
+                    gestures: [{ mods: "", act: Hints.click, says: qsTr("locates") },
+                               { mods: "Shift", act: Hints.click, says: qsTr("sets IN") },
+                               { mods: "Ctrl", act: Hints.click, says: qsTr("sets OUT") },
+                               { mods: "", act: Hints.rightClick, says: qsTr("meter") }]
+                }
                 Rectangle { Layout.preferredWidth: root.headerWidth; Layout.preferredHeight: 14
                     color: Theme.panel; z: 2
                     transform: Translate { x: arrangeScroll.contentX } }
@@ -427,6 +455,13 @@ ColumnLayout {
                 }
                 TempoLane {
                     objectName: "tempoLane"
+                    GestureHints {
+                        title: qsTr("TEMPO")
+                        gestures: [{ mods: "", act: Hints.doubleClick, says: qsTr("adds point") },
+                                   { mods: "", act: qsTr("drag a point"), says: qsTr("sets tempo") },
+                                   { mods: "Shift", act: Hints.drag, says: qsTr("fine") },
+                                   { mods: "", act: Hints.rightClick, says: qsTr("removes point") }]
+                    }
                     viewport: arrangeScroll
                     Layout.preferredWidth: root.laneRoom + Math.max(0, songModel.bars - 1) * root.barGap
                     Layout.preferredHeight: 40
@@ -464,9 +499,16 @@ ColumnLayout {
                         radius: 3
                         color: track.selected ? Theme.raised : Theme.panel
                         border.color: track.selected ? Theme.acid : Theme.line
-                        // Thicker while M is this track's mute.
+                        // Thicker while a click on its name has given it M, S, A and F2.
                         border.width: track.selected && root.headerHasKeys ? 2 : 1
                         objectName: "trackHeader" + trackIndex
+                        GestureHints {
+                            title: qsTr("TRACK")
+                            gestures: [{ mods: "", act: Hints.click, says: qsTr("selects") },
+                                       { mods: "", act: Hints.doubleClick, says: qsTr("renames") },
+                                       { mods: "", act: Hints.drag, says: qsTr("reorders") },
+                                       { mods: "", act: Hints.rightClick, says: qsTr("menu") }]
+                        }
                         // The track's colour, down the header's leading edge.
                         Rectangle {
                             objectName: "trackColour" + trackIndex
@@ -578,8 +620,11 @@ ColumnLayout {
                         Rectangle {
                             required property int index
                             objectName: "clip" + trackIndex + "-" + index
-                            readonly property var cell: lane[index]
-                            property bool filled: cell !== undefined && cell.filled
+                            // The bars and the lane are told of a change one
+                            // after the other; a bar the lane has not caught
+                            // up with yet is an empty bar.
+                            readonly property var cell: lane[index] !== undefined ? lane[index] : ({})
+                            property bool filled: cell.filled === true
                             // The stem's part of this pattern has nothing in
                             // it yet: an outline, still ready to play.
                             property bool hollow: filled && cell.empty
@@ -596,6 +641,36 @@ ColumnLayout {
                                          && index >= root.dropStart && index < root.dropStart + root.dropBars
                                 color: "transparent"; radius: 3
                                 border.color: Theme.acid; border.width: 2
+                            }
+                            // The chosen clip, which the editing keys act on.
+                            // Ink, inside the cell's own border, so it never
+                            // reads as the playhead or a drop outline and
+                            // leaves the playhead showing. Read from the song
+                            // model alone: these delegates are rebuilt on
+                            // every change to the song.
+                            Rectangle {
+                                objectName: "chosenClipMark" + trackIndex + "-" + index
+                                z: 4
+                                anchors.fill: parent; anchors.margins: 2
+                                readonly property var chosen: songModel.chosenClip
+                                visible: chosen.track === trackIndex
+                                         && index >= chosen.startBar && index < chosen.startBar + chosen.bars
+                                color: "transparent"; radius: 2
+                                border.color: Theme.ink; border.width: 2
+                            }
+                            // Where a clip starts straight after another,
+                            // a seam on the bar line: back-to-back clips of
+                            // one pattern, a split or a Ctrl+D run, read as
+                            // two rather than one.
+                            Rectangle {
+                                objectName: "clipSeam" + trackIndex + "-" + index
+                                z: 2
+                                visible: parent.filled && parent.cell.start && index > 0
+                                         && lane[index - 1] !== undefined && lane[index - 1].filled
+                                anchors.left: parent.left
+                                anchors.top: parent.top; anchors.bottom: parent.bottom
+                                width: 2
+                                color: Theme.well
                             }
                             readonly property color tone: Theme.trackColour(track.colour)
                             color: hollow ? Theme.hollow
@@ -720,6 +795,7 @@ ColumnLayout {
                                     const cell = parent.cell
                                     const lane = model.lanes[track]
                                     const playhead = transport.bar
+                                    const view = root
                                     mouse.accepted = true
                                     // A plain press on a clip: held until it
                                     // is let go or dragged.
@@ -757,17 +833,13 @@ ColumnLayout {
                                                 }
                                             }
                                         }
-                                        return
-                                    }
-                                    // Alt+click on an empty bar moves the clip
-                                    // the playhead is sitting in on this track;
-                                    // with no clip there it moves nothing, and
-                                    // places nothing either.
-                                    if ((mouse.modifiers & Qt.AltModifier) && !filled) {
+                                    } else if ((mouse.modifiers & Qt.AltModifier) && !filled) {
+                                        // Alt+click on an empty bar moves the
+                                        // clip the playhead is sitting in on
+                                        // this track; with no clip there it
+                                        // moves nothing, and places nothing.
                                         model.moveClip(track, playhead, bar)
-                                        return
-                                    }
-                                    if (filled) {
+                                    } else if (filled) {
                                         // Opening a clip puts its pattern in
                                         // every editor and puts the playhead
                                         // where that clip starts sounding.
@@ -780,6 +852,12 @@ ColumnLayout {
                                         // The open pattern, every stem's part.
                                         model.placeSection(bar)
                                     }
+                                    // The clip this press placed, lengthened
+                                    // or moved is chosen, so Delete and Ctrl+D
+                                    // act on it next rather than on a clip
+                                    // chosen before; a press that shaped
+                                    // nothing lets go.
+                                    view.clipChosen(track, bar)
                                 }
                             }
                         }
@@ -796,6 +874,10 @@ ColumnLayout {
                 Rectangle {
                     objectName: "automationHeader"
                     Layout.preferredWidth: root.headerWidth; Layout.preferredHeight: 48
+                    GestureHints {
+                        title: qsTr("AUTOMATION")
+                        gestures: [{ mods: "", act: Hints.click, says: qsTr("next lane") }]
+                    }
                     z: 2; transform: Translate { x: arrangeScroll.contentX }
                     radius: 3; color: Theme.panel; border.color: Theme.line
                     readonly property var lanes: songModel.automationLanes
@@ -832,6 +914,12 @@ ColumnLayout {
                 }
                 AutomationLane {
                     objectName: "automationLane"
+                    GestureHints {
+                        title: qsTr("AUTOMATION")
+                        gestures: [{ mods: "", act: Hints.doubleClick, says: qsTr("adds point") },
+                                   { mods: "", act: qsTr("drag a point"), says: qsTr("moves it") },
+                                   { mods: "", act: Hints.rightClick, says: qsTr("removes point") }]
+                    }
                     viewport: arrangeScroll
                     Layout.preferredWidth: root.laneRoom + Math.max(0, songModel.bars - 1) * root.barGap
                     Layout.preferredHeight: 48

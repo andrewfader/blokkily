@@ -24,6 +24,7 @@ Rectangle {
             // How hard the audio device is pushed: amber past 70%, red at a
             // dropout or past 90%.
             Label {
+                id: dspLoadLabel
                 objectName: "dspLoad"
                 readonly property int percent: Math.round(appController.dspLoad * 100)
                 text: qsTr("DSP %1%").arg(percent)
@@ -31,9 +32,11 @@ Rectangle {
                 color: appController.dropouts > 0 || percent > 90 ? Theme.record
                      : percent > 70 ? Theme.amber : Theme.muted
                 font.pixelSize: 9; font.letterSpacing: 0.8; font.family: Theme.mono
-                HoverHandler { id: dspHover }
-                ToolTip.visible: dspHover.hovered; ToolTip.delay: 500
-                ToolTip.text: qsTr("The share of each audio block's time the mix takes to render, at its recent worst. Past 100% the device runs dry and drops out; a larger buffer in SETTINGS gives it more time.")
+                // Said on the hint line; a tooltip only with the line off.
+                readonly property string hint: qsTr("The share of each audio block's time the mix takes to render, at its recent worst. Past 100% the device runs dry and drops out; a larger buffer in SETTINGS gives it more time.")
+                GestureHints { id: dspHover; sentence: dspLoadLabel.hint }
+                ToolTip.visible: !Hints.lineShown && dspHover.hovered; ToolTip.delay: 500
+                ToolTip.text: hint
             }
             Label {
                 objectName: "mixerTrackCount"
@@ -128,8 +131,11 @@ Rectangle {
                         font.pixelSize: 9; font.bold: true
                         TapHandler { onTapped: clipLight.held = false }
                         HoverHandler { id: clipHover; cursorShape: clipLight.held ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                        ToolTip.visible: clipLight.held && clipHover.hovered; ToolTip.delay: 400
-                        ToolTip.text: qsTr("The master went over 0 dB. Click to clear")
+                        // Only a held light has something to say.
+                        readonly property string hint: qsTr("The master went over 0 dB. Click to clear")
+                        GestureHints { enabled: clipLight.held; sentence: clipLight.hint }
+                        ToolTip.visible: !Hints.lineShown && clipLight.held && clipHover.hovered; ToolTip.delay: 400
+                        ToolTip.text: hint
                     }
                 }
                 // On the tracks' 60 dB scale, so a level reads the same here

@@ -145,21 +145,34 @@ ScheduledEvents Song::arrange(std::size_t track, std::uint64_t seed) const {
             ordered.push_back(&clip);
     std::stable_sort(ordered.begin(), ordered.end(),
                      [](const Clip* a, const Clip* b) { return a->start < b->start; });
-    std::size_t previous_pattern = patterns.size();
-    Tick previous_end = -1;
-    std::uint64_t previous_loops = 0;
-    for (const auto* placed : ordered) {
-        const auto& clip = *placed;
+    // Whether the clip at `index` goes on where the one before it stops
+    // (clip_continues): the pieces of a split, or a pattern placed again at
+    // its last placement's end. Such a pair is heard as one clip would be.
+    const auto continues_previous = [&](std::size_t index) {
+        return index > 0 && index < ordered.size() &&
+               clip_continues(*ordered[index - 1], *ordered[index],
+                              patterns[ordered[index]->pattern].pattern.length());
+    };
+    // The loop the clip before counted its first repeat from, and how many
+    // repeats of its pattern it had got through where it stopped.
+    std::int64_t previous_base = 0;
+    std::int64_t previous_repeats_played = 0;
+    for (std::size_t index = 0; index < ordered.size(); ++index) {
+        const auto& clip = *ordered[index];
         const auto& source = patterns[clip.pattern].pattern;
         const auto repeats = std::max<std::uint32_t>(1, clip.repeats);
-        const std::uint64_t loop_base =
-            clip.pattern == previous_pattern && clip.offset == 0 && clip.start == previous_end
-                ? previous_loops
-                : 0;
-        // A cut clip (Clip::length) plays nothing from the cut on and lets go
-        // of what is still sounding there.
-        const bool cut = clip.length > 0 && clip.span(source.length()) == clip.length;
-        const Tick end = clip.start + clip.span(source.length());
+        const Tick span = clip.span(source.length());
+        // A clip that continues the last numbers its loops on from it. Its
+        // own repeats count from where its first would begin untrimmed
+        // (Clip::offset), so the repeats it skips come off the count.
+        const std::int64_t skipped = source.length() > 0 ? clip.offset / source.length() : 0;
+        const std::int64_t carried = previous_base + previous_repeats_played - skipped;
+        const auto loop_base = static_cast<std::uint64_t>(continues_previous(index) && carried > 0 ? carried : 0);
+        // A cut clip (Clip::length) plays nothing from the cut on, and lets
+        // go of what is still sounding there unless its next piece goes on.
+        const bool cut = clip.length > 0 && span == clip.length;
+        const bool lets_go = cut && !continues_previous(index + 1);
+        const Tick end = clip.start + span;
         // Where the first repetition would begin were the clip not trimmed
         // (Clip::offset): nothing before its start is played.
         const Tick origin = clip.start - clip.offset;
@@ -171,22 +184,26 @@ ScheduledEvents Song::arrange(std::size_t track, std::uint64_t seed) const {
             // Each repetition is the next loop of the pattern, so a step set to
             // play every other loop still alternates across the arrangement.
             const auto compiled = scheduler.render(source, loop_base + repeat + 1, seed);
+            // A repeat the trim cuts into plays only from the clip's start.
+            // One that begins there plays whole, a note nudged early
+            // included, as the first repeat of an untrimmed clip does.
+            const bool cut_into = trimmed && offset < clip.start;
             for (auto note : compiled.notes) {
                 note.start += offset;
-                if (trimmed && note.start < clip.start) continue;
+                if (cut_into && note.start < clip.start) continue;
                 if (cut && note.start >= end) continue;
-                if (cut && note.start + note.duration > end) note.duration = end - note.start;
+                if (lets_go && note.start + note.duration > end) note.duration = end - note.start;
                 arranged.notes.push_back(note);
             }
             for (auto parameter : compiled.parameters) {
                 parameter.start += offset;
-                if (trimmed && parameter.start < clip.start) continue;
+                if (cut_into && parameter.start < clip.start) continue;
                 if (cut && parameter.start >= end) continue;
                 arranged.parameters.push_back(parameter);
             }
             for (auto control : compiled.continuous) {
                 control.start += offset;
-                if (trimmed && control.start < clip.start) continue;
+                if (cut_into && control.start < clip.start) continue;
                 if (cut && control.start >= end) continue;
                 arranged.continuous.push_back(control);
             }
@@ -194,15 +211,13 @@ ScheduledEvents Song::arrange(std::size_t track, std::uint64_t seed) const {
             // a trim, and not played past a cut, where the note ends.
             for (auto expression : compiled.expressions) {
                 expression.start += offset;
-                if (trimmed && expression.start < clip.start) continue;
+                if (cut_into && expression.start < clip.start) continue;
                 if (cut && expression.start >= end) continue;
                 arranged.expressions.push_back(expression);
             }
         }
-        // A cut clip ends mid-pattern, so the next placement starts afresh.
-        previous_pattern = cut ? patterns.size() : clip.pattern;
-        previous_end = end;
-        previous_loops = loop_base + repeats;
+        previous_base = static_cast<std::int64_t>(loop_base);
+        previous_repeats_played = source.length() > 0 ? (clip.offset + span) / source.length() : 0;
     }
     const auto by_start = [](const auto& a, const auto& b) { return a.start < b.start; };
     std::stable_sort(arranged.notes.begin(), arranged.notes.end(), by_start);

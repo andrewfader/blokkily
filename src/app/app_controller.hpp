@@ -188,7 +188,7 @@ public:
     Q_INVOKABLE void dismissNotice(int id);
     // Tells the producer something: shown at once, over the editors. The same
     // text again moves to the end rather than showing twice.
-    void notify(const QString& level, const QString& text);
+    Q_INVOKABLE void notify(const QString& level, const QString& text);
     LoadProgress* progress() noexcept { return &progress_; }
     double scanProgress() const;
     // The narration feed: every mutating command below appends an AppEvent
@@ -325,6 +325,13 @@ public:
     // add tracks, instruments and patterns from nothing (SongModel::clearSong).
     // Unlike a new session it keeps the file and is one step of history.
     Q_INVOKABLE void clearEverything();
+    // UNDO and REDO as the producer presses them: a step of history taken
+    // back or done again, and a notice naming it (SongModel::undoLabel), so
+    // an undo is never blind. Calls made for the producer, by the guide or a
+    // verify setup, go to SongModel directly and say nothing. False, saying
+    // nothing, when there is no step to take.
+    Q_INVOKABLE bool undo();
+    Q_INVOKABLE bool redo();
     // Lets go of the notes a surface is holding, for the release of a key that
     // was held down.
     Q_INVOKABLE void releaseAudition();

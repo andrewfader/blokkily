@@ -26,6 +26,8 @@ struct Tuning {
         return static_cast<int>(degrees.size());
     }
     [[nodiscard]] bool is_twelve_tone() const;
+
+    friend bool operator==(const Tuning&, const Tuning&) = default;
 };
 
 // What an instrument is told: the nearest twelve-tone key and how far the pitch

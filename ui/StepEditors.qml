@@ -54,6 +54,13 @@ Item {
     // that fills is the one the view focuses, and in KEYS neither is shown.
     Layout.fillWidth: true; Layout.fillHeight: true
     objectName: "stepEditors"
+    // What a stroke over the step grid or the track list does, for the hint
+    // line: the press decides it (StepPaintArea.qml).
+    readonly property var paintGestures: [
+        { mods: "", act: Hints.drag, says: qsTr("paints") },
+        { mods: "", act: Hints.rightClick, says: qsTr("erases") },
+        { mods: "Shift", act: Hints.click, says: qsTr("puts cursor") },
+        { mods: "Ctrl", act: Hints.click, says: qsTr("plays from") }]
     visible: view !== "KEYS" && view !== "LAUNCH" && view !== "VERSIONS" && view !== "NOTES"
              && view !== "SETTINGS"
     implicitHeight: editorStack.implicitHeight
@@ -112,17 +119,16 @@ Item {
                 onClicked: appController.setFollowPlayback(!appController.followPlayback)
             }
             Item { Layout.fillWidth: true }
-            Label { text: qsTr("click toggles  |  shift-click selects  |  CTRL-click seeks  |  CTRL+1..0 toggles"); color: Theme.muted
-                font.pixelSize: 9 }
         }
         // The stem rack: every stem's part of the open pattern, one row each,
         // as a channel rack shows it. The name picks the stem the editors
-        // below show; a step toggles on that stem's own part.
+        // below show; a stroke along a row paints that stem's own part.
         // The rack's own box: as tall as its rows, unless the edge under it
         // was dragged to another height; shorter than its rows, it scrolls.
         Flickable {
             id: stemRackBox
             objectName: "stemRackBox"
+            GestureHints { title: qsTr("TRACK LIST"); gestures: root.paintGestures }
             Layout.fillWidth: true
             Layout.fillHeight: false
             // Every row at 16 px, and at the most each takes (48).
@@ -153,6 +159,23 @@ Item {
             objectName: "stemRack"
             width: stemRackBox.width - (stemRackBox.interactive ? 10 : 0)
             spacing: 3
+            // The step columns every row shares: they start after the names
+            // and scroll with the grid below, so the same stretch of the
+            // pattern shows in both.
+            readonly property real nameWidth: 72
+            readonly property real stepsX: nameWidth + spacing
+            readonly property real stepsWidth: Math.max(0, width - stepsX)
+            readonly property int count: patternModel.stepCount
+            readonly property real gap: 3
+            readonly property real stride:
+                Math.max(12 + gap, (stepsWidth + gap) / Math.max(1, count))
+            readonly property real maxScroll: Math.max(0, count * stride - gap - stepsWidth)
+            readonly property real scrollX: stepGrid.maxScroll > 0
+                ? stepGrid.scrollX / stepGrid.maxScroll * maxScroll : 0
+            readonly property int built:
+                Math.min(count, Math.ceil(stepsWidth / stride) + 1 + 2 * 64)
+            readonly property int first: Math.max(0, Math.min(count - built,
+                Math.floor(scrollX / stride) - 64))
             Repeater {
                 model: patternModel.trackerHeads
                 RowLayout {
@@ -164,10 +187,15 @@ Item {
                     Layout.fillHeight: false
                     Layout.preferredHeight: stemRackBox.rowHeight
                     Layout.maximumHeight: stemRackBox.rowHeight
-                    spacing: 3
+                    spacing: stemRack.spacing
                     Rectangle {
                         objectName: "stemName" + rackRow.index
-                        Layout.preferredWidth: 72; Layout.fillHeight: true
+                        GestureHints {
+                            title: qsTr("TRACK")
+                            gestures: [{ mods: "", act: Hints.click, says: qsTr("selects") },
+                                       { mods: "", act: Hints.rightClick, says: qsTr("menu") }]
+                        }
+                        Layout.preferredWidth: stemRack.nameWidth; Layout.fillHeight: true
                         radius: 3
                         color: rackRow.modelData.selected ? Theme.raised : "transparent"
                         border.color: rackRow.modelData.selected ? Theme.acid : Theme.line
@@ -183,54 +211,54 @@ Item {
                             pickTrack: root.pickTrack
                         }
                     }
-                    // The row's steps scroll with the grid above, so the
-                    // same stretch of the pattern shows in both.
                     Item {
                         id: rackSteps
                         Layout.fillWidth: true; Layout.fillHeight: true
                         clip: true
-                        readonly property int count: patternModel.stepCount
-                        readonly property real gap: 3
-                        readonly property real stride:
-                            Math.max(12 + gap, (width + gap) / Math.max(1, count))
-                        readonly property real maxScroll:
-                            Math.max(0, count * stride - gap - width)
-                        readonly property real scrollX: stepGrid.maxScroll > 0
-                            ? stepGrid.scrollX / stepGrid.maxScroll * maxScroll : 0
-                        readonly property int built:
-                            Math.min(count, Math.ceil(width / stride) + 1 + 2 * 64)
-                        readonly property int first: Math.max(0, Math.min(count - built,
-                            Math.floor(scrollX / stride) - 64))
                         Repeater {
-                            model: rackSteps.built
+                            model: stemRack.built
                             Rectangle {
                                 required property int index
-                                readonly property int step: rackSteps.first + index
+                                readonly property int step: stemRack.first + index
                                 readonly property bool on: patternModel.revision,
                                     patternModel.stemStep(rackRow.modelData.track, step)
                                 objectName: "stemStep" + rackRow.index + "-" + step
-                                x: step * rackSteps.stride - rackSteps.scrollX
-                                width: rackSteps.stride - rackSteps.gap
+                                x: step * stemRack.stride - stemRack.scrollX
+                                width: stemRack.stride - stemRack.gap
                                 height: rackSteps.height
                                 radius: 2
                                 color: on ? (rackRow.modelData.selected ? Theme.acid : Theme.blue)
                                           : (step % 4 === 0 ? Theme.raised : Theme.panel)
                                 border.color: root.playRow === step ? Theme.ink : Theme.line
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        const track = rackRow.modelData.track
-                                        const step = parent.step
-                                        const home = root.focusHome
-                                        patternModel.toggleStemStep(track, step, root.entryBase)
-                                        if (home) home.forceActiveFocus()
-                                    }
-                                }
                             }
                         }
                     }
                 }
+            }
+        }
+        // One stroke area over every row's steps rather than one a row: a
+        // stroke selects its track, which rebuilds the rows under it.
+        StepPaintArea {
+            objectName: "stemPaint"
+            x: stemRack.stepsX
+            width: stemRack.stepsWidth; height: stemRack.height
+            count: stemRack.count
+            stride: stemRack.stride
+            scrollX: stemRack.scrollX
+            focusHome: root.focusHome
+            rowAt: function(y) {
+                const row = Math.floor(y / (stemRackBox.rowHeight + stemRack.spacing))
+                return row >= 0 && row < patternModel.trackerHeads.length ? row : -1
+            }
+            function trackOf(row) { return patternModel.trackerHeads[row].track }
+            isLit: (row, step) => patternModel.stemStep(trackOf(row), step)
+            write: (row, step, on) => patternModel.setStemStep(trackOf(row), step, on, root.entryBase)
+            // Shift and Ctrl mean what they mean in the grid, on the row's
+            // own track: Shift puts the cursor on the step, Ctrl takes the
+            // song there too.
+            onModifiedPress: function(row, step, modifiers) {
+                if (modifiers & Qt.ControlModifier) appController.seekToPatternStep(step)
+                patternModel.selectChannelStep(trackOf(row), step)
             }
         }
         }
@@ -296,6 +324,7 @@ Item {
         Item {
             id: stepGrid
             objectName: "stepGrid"
+            GestureHints { title: qsTr("STEP GRID"); gestures: root.paintGestures }
             Layout.fillWidth: true; Layout.fillHeight: true
             clip: true
             // One column per step of the open pattern: sixteen in 4/4,
@@ -433,30 +462,25 @@ Item {
                         anchors.right: parent.right
                         height: 3; radius: 2; color: Theme.ink
                     }
-                    MouseArea {
-                        anchors.fill: parent; hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: function(mouse) {
-                            root.focusHome.forceActiveFocus()
-                            if (mouse.modifiers & Qt.ControlModifier) {
-                                // Jump the song to this column of the
-                                // pass of the pattern it is already in,
-                                // engine and all, in whatever meter.
-                                appController.seekToPatternStep(cell.step)
-                                patternModel.selectStep(cell.step)
-                                return
-                            }
-                            if (mouse.modifiers & Qt.ShiftModifier) {
-                                patternModel.selectStep(cell.step)
-                                return
-                            }
-                            // A new step is written in the octave the
-                            // tracker types in, and heard as it lands.
-                            patternModel.toggleStep(cell.step, root.entryBase)
-                            if (patternModel.hasStep(cell.step))
-                                appController.auditionStep(cell.step)
-                        }
-                    }
+                }
+            }
+            // A new step is written in the octave the tracker types in, and
+            // the first a stroke lights is heard as it lands.
+            StepPaintArea {
+                objectName: "stepPaint"
+                anchors.fill: parent
+                count: stepGrid.count
+                stride: stepGrid.stride
+                scrollX: stepGrid.scrollX
+                focusHome: root.focusHome
+                isLit: (row, step) => patternModel.hasStep(step)
+                write: (row, step, on) => patternModel.setStep(step, on, root.entryBase)
+                onModifiedPress: function(row, step, modifiers) {
+                    // Ctrl jumps the song to this column of the pass of the
+                    // pattern it is already in, engine and all, in whatever
+                    // meter; Shift only puts the cursor there.
+                    if (modifiers & Qt.ControlModifier) appController.seekToPatternStep(step)
+                    patternModel.selectStep(step)
                 }
             }
             ScrollBar {
@@ -484,10 +508,13 @@ Item {
         id: editorSplit
         objectName: "editorSplit"
         Layout.row: editorDock.rowOf("split")
-        // Enough height that every tracker row is readable rather than a
-        // sliver.
+        // Sharing ALL with the other editors, enough height that every
+        // tracker row is readable rather than a sliver. In a view of its own
+        // (PIANO, TRACKER, SCORE) the editor is what the view is for: the
+        // roll keeps 150 px of lanes above its controller lane, a staff its
+        // room, and the panels under it scroll before it shrinks further.
         Layout.fillWidth: true; Layout.fillHeight: true
-        Layout.minimumHeight: 250
+        Layout.minimumHeight: root.view === "ALL" ? 250 : 290
         orientation: Qt.Horizontal
         visible: root.showTracker || root.showRoll || root.showScore
 
@@ -580,13 +607,19 @@ Item {
                         objectName: "octaveUp"; text: qsTr("OCT+")
                         onClicked: root.octavePicked(Math.min(8, root.entryOctave + 1))
                     }
-                    Label { text: qsTr("TYPE ZSXDCVGBHNJM  ·  TAB CHANNEL  ·  DRAG VEL/FX")
-                        color: Theme.muted; font.pixelSize: 9; font.family: Theme.mono
-                        Layout.minimumWidth: 0; Layout.fillWidth: true; elide: Text.ElideRight }
                 }
                 Flickable {
                     id: trackerScroll
                     objectName: "trackerScroll"
+                    GestureHints {
+                        title: qsTr("TRACKER")
+                        gestures: [{ mods: "", act: Hints.click, says: qsTr("writes or picks") },
+                                   { mods: "", act: qsTr("drag ↕"), says: qsTr("changes value") },
+                                   { mods: "", act: Hints.rightClick, says: qsTr("clears") },
+                                   { mods: "", act: "Z–M", says: qsTr("types notes") },
+                                   { mods: "Ctrl", act: "←/→", says: qsTr("moves octave") },
+                                   { mods: "", act: "Tab", says: qsTr("next channel") }]
+                    }
                     Layout.fillWidth: true; Layout.fillHeight: true
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
@@ -939,13 +972,7 @@ Item {
                     Layout.fillWidth: true
                     Label { text: qsTr("PIANO ROLL"); color: Theme.ink; font.bold: true
                         font.pixelSize: 12; font.letterSpacing: 1 }
-                    // The hint gives way to the roll: at its full length it
-                    // made the header wider than the panel, which pushed the
-                    // last columns of the roll out of sight and out of reach.
-                    Label { text: qsTr("drag draws  |  drag a note to move  |  drag its end to lengthen  |  right-click erases  |  Shift chooses several"); color: Theme.muted
-                        font.pixelSize: 9
-                        Layout.fillWidth: true; Layout.minimumWidth: 0
-                        horizontalAlignment: Text.AlignRight; elide: Text.ElideRight }
+                    Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
                     Label {
                         objectName: "rollRange"
                         text: patternModel.lowKey + "-" + patternModel.highKey + qsTr(" KEYS")
@@ -1003,6 +1030,17 @@ Item {
                 Item {
                     id: rollArea
                     objectName: "rollArea"
+                    // The keys down its left edge; the notes' own gestures
+                    // are the roll's, inside it.
+                    GestureHints {
+                        title: qsTr("KEYS")
+                        gestures: [{ mods: "", act: Hints.click, says: qsTr("plays it") },
+                                   { mods: "Shift", act: Hints.click, says: qsTr("chooses its notes") },
+                                   { mods: "", act: Hints.wheel, says: qsTr("scrolls") },
+                                   { mods: "Shift", act: Hints.wheel, says: qsTr("by octave") },
+                                   { mods: "Alt", act: Hints.wheel, says: qsTr("zooms keys") },
+                                   { mods: "Ctrl", act: Hints.wheel, says: qsTr("zooms steps") }]
+                    }
                     Layout.fillWidth: true; Layout.fillHeight: true
                     readonly property int lowKey: patternModel.lowKey
                     readonly property int keyCount:
@@ -1124,12 +1162,31 @@ Item {
                                 color: Theme.ink; font.pixelSize: 9; font.family: Theme.mono
                                 font.bold: true
                             }
+                            // Every note of this pitch chosen, with others:
+                            // the key is washed amber, with a solid edge, so
+                            // it reads at a lane only a few pixels tall.
+                            Item {
+                                objectName: "rollKeyChosen" + key
+                                visible: patternModel.noteSelectionRevision >= 0
+                                         && patternModel.revision >= 0
+                                         && patternModel.noteSelectionCount > 1
+                                         && patternModel.isPitchChosen(key)
+                                anchors.fill: parent
+                                Rectangle { anchors.fill: parent; color: Theme.amber; opacity: 0.35 }
+                                Rectangle { anchors.right: parent.right
+                                    width: 3; height: parent.height; color: Theme.amber }
+                            }
+                            // A press sounds the key; with Shift it chooses
+                            // every note of the pitch instead, silently.
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onPressed: {
+                                onPressed: function(mouse) {
                                     root.focusHome.forceActiveFocus()
-                                    appController.auditionKey(key, true)
+                                    if (mouse.modifiers & Qt.ShiftModifier)
+                                        patternModel.togglePitchSelection(key)
+                                    else
+                                        appController.auditionKey(key, true)
                                 }
                                 onReleased: appController.releaseAudition()
                                 onCanceled: appController.releaseAudition()
@@ -1203,13 +1260,18 @@ Item {
                                     opacity: 0.45 + 0.55 * voiceVelocity
                                     height: Math.max(3, rollArea.laneHeight - 1)
                                     radius: 2
+                                    objectName: "rollVoice" + rollNote.step + "_" + modelData
                                     // Chosen with others (Shift, or a band
                                     // dragged with Shift): outlined as well.
                                     readonly property bool chosen: patternModel.noteSelectionRevision >= 0
                                         && patternModel.noteSelectionCount > 1
                                         && patternModel.isNoteSelected(rollNote.step, modelData)
-                                    color: chosen || patternModel.selectedStep === rollNote.step
-                                           ? Theme.amber : Theme.acid
+                                    // While notes are chosen the keys edit
+                                    // them, not the cursor's step, so only
+                                    // they are lit: amber is what will change.
+                                    readonly property bool underCursor: patternModel.selectedStep === rollNote.step
+                                        && patternModel.noteSelectionCount <= 1
+                                    color: chosen || underCursor ? Theme.amber : Theme.acid
                                     border.color: chosen ? Theme.ink : "transparent"
                                     border.width: chosen ? 1 : 0
                                 }
@@ -1234,6 +1296,16 @@ Item {
                     MouseArea {
                         id: rollInput
                         objectName: "rollInput"
+                        GestureHints {
+                            title: qsTr("PIANO ROLL")
+                            gestures: [{ mods: "", act: Hints.drag, says: qsTr("draws") },
+                                       { mods: "", act: qsTr("drag a note"), says: qsTr("moves it") },
+                                       { mods: "", act: qsTr("drag its end"), says: qsTr("lengthens") },
+                                       { mods: "", act: Hints.rightClick, says: qsTr("erases") },
+                                       { mods: "Shift", act: Hints.click, says: qsTr("chooses") },
+                                       { mods: "Shift", act: Hints.drag, says: qsTr("chooses a band") },
+                                       { mods: "Ctrl", act: Hints.wheel, says: qsTr("zooms steps") }]
+                        }
                         x: rollArea.gutter; y: 0
                         width: rollArea.width - rollArea.gutter
                         height: rollArea.height
@@ -1563,11 +1635,12 @@ Item {
                         Label {
                             Layout.fillWidth: true; Layout.minimumWidth: 0
                             horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
+                            // An instruction, not gesture help: a note lane
+                            // draws nothing until a note is chosen. The
+                            // lane's gestures are on the hint line.
                             text: rollControls.noteLane && !(rollControls.selectedNote
                                                                  && rollControls.selectedNote.exists)
-                                  ? qsTr("select a note to draw its own expression")
-                                  : rollControls.velocityLane ? qsTr("drag sets each note's velocity")
-                                  : qsTr("drag draws  |  drag a point to move  |  right-click erases")
+                                  ? qsTr("select a note to draw its own expression") : ""
                             color: Theme.muted; font.pixelSize: 9
                         }
                         Label {
@@ -1579,6 +1652,14 @@ Item {
                     Rectangle {
                         id: laneArea
                         objectName: "controllerLane"
+                        GestureHints {
+                            title: rollControls.laneName
+                            gestures: rollControls.velocityLane
+                                ? [{ mods: "", act: Hints.drag, says: qsTr("sets velocity") }]
+                                : [{ mods: "", act: Hints.drag, says: qsTr("draws") },
+                                   { mods: "", act: qsTr("drag a point"), says: qsTr("moves it") },
+                                   { mods: "", act: Hints.rightClick, says: qsTr("erases") }]
+                        }
                         Layout.fillWidth: true
                         Layout.preferredHeight: 56; Layout.minimumHeight: 40
                         color: Theme.well; radius: 3

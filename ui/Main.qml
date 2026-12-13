@@ -29,6 +29,10 @@ ApplicationWindow {
         value: root.themeChoice === "light"
                || (root.themeChoice === "system" && Qt.styleHints.colorScheme === Qt.ColorScheme.Light)
     }
+    // SETTINGS · WINDOW · HINT LINE: the strip at the foot of the window that
+    // says what is under the pointer. Off, buttons show tooltips instead.
+    readonly property bool hintLineShown: uiFlag("ui/hintLine", true)
+    Binding { target: Hints; property: "lineShown"; value: root.hintLineShown }
     // The controls' own palette (menus, fields, scroll bars) follows it.
     palette.window: Theme.panel
     palette.windowText: Theme.ink
@@ -58,9 +62,26 @@ ApplicationWindow {
     property string view: "ALL"
     // SETTINGS opens in the editors' place; this is where it goes back to.
     property string viewBeforeSettings: "ALL"
-    function openSettings() {
-        viewBeforeSettings = view
-        return "SETTINGS"
+    // The views in the order their chips sit in the transport bar, which is
+    // also the order Alt+1..9 picks them in.
+    readonly property var viewOrder: ["ALL", "STEP", "TRACKER", "PIANO", "SCORE", "KEYS", "LAUNCH", "VERSIONS", "NOTES"]
+    // A chip or Alt and a number asks for a view; both land here.
+    // The keys go back to the notes: a view put away keeps the keyboard
+    // otherwise (the score's staff), and its keys would go nowhere.
+    function showView(name) {
+        view = name
+        noteEntry.forceActiveFocus()
+    }
+    // The gear and Ctrl+, open SETTINGS, and a second press goes back to
+    // the view it was opened from.
+    function toggleSettings() {
+        if (view === "SETTINGS") {
+            view = viewBeforeSettings
+        } else {
+            viewBeforeSettings = view
+            view = "SETTINGS"
+        }
+        noteEntry.forceActiveFocus()
     }
     // How the next export is written, remembered between launches (and
     // kept by LAYOUT · RESET, which is the layout's): the bit depth, the
@@ -115,6 +136,10 @@ ApplicationWindow {
     // the caret or the list, and Space types a space.
     readonly property bool typing: activeFocusItem !== null
                                    && activeFocusItem.cursorPosition !== undefined
+    // Where the keyboard goes back to once a field is done with: the note
+    // entry, which hands the editing keys to the editors. A dial's typed
+    // value finds it here, wherever the dial is.
+    readonly property Item focusHome: noteEntry
     // True while the score's staff has the keyboard: its arrows move the
     // selected note and Delete removes it, so the step cursor's keys stand aside.
     readonly property bool staffEditing: activeFocusItem !== null
@@ -319,6 +344,12 @@ ApplicationWindow {
     }
 
     property bool trackNameHasKeys: false
+    // The track above or below the selected one. The keys stay with the
+    // track names: only the producer's own cursor move hands them back, and
+    // choosing a track is not one.
+    function walkTracks(by) {
+        songModel.selectTrack(Math.max(0, Math.min(songModel.trackCount - 1, songModel.selectedTrack + by)))
+    }
     function pickTrack(index, menuAt) {
         songModel.selectTrack(index)
         noteEntry.forceActiveFocus()
@@ -421,6 +452,7 @@ ApplicationWindow {
 
     FileDialog {
         id: exportDialog
+        objectName: "exportDialog"
         title: qsTr("Bounce the arrangement")
         // The extension chooses the container, so the dialog offers the
         // chosen format's.
@@ -496,14 +528,34 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+R"; enabled: !root.typing
                onActivated: appController.pressRecord() }
     Shortcut { sequence: "Ctrl+Shift+S"; onActivated: saveProjectDialog.open() }
-    Shortcut { sequence: "Ctrl+E"; onActivated: exportDialog.open() }
-    Shortcut { sequence: "Escape"; enabled: appController.midiLearning
+    // Ctrl+Shift+R bounces, as Export Audio does elsewhere; Ctrl+E is split
+    // (features/clip_split_and_join.feature), and a stale Ctrl+E reaching for
+    // BOUNCE makes a split that sounds the same and undoes in one step.
+    Shortcut { sequence: "Ctrl+Shift+R"; enabled: !root.typing; onActivated: exportDialog.open() }
+    // The tour's own Escape comes first while it runs: two live at once
+    // cancel out, and neither would fire.
+    Shortcut { sequence: "Escape"; enabled: appController.midiLearning && !tutorial.running
                onActivated: appController.cancelMidiLearn() }
+    // Escape lets go of a chosen clip, of the notes chosen in the piano roll
+    // and of a clicked track name's keys, handing the keys back to the step
+    // and the note keys. It stands aside for MIDI learn's Escape, for the
+    // tour's (two live Escapes would cancel out and neither would fire), and
+    // for a sheet over the window that Escape closes.
+    Shortcut { sequence: "Escape"
+               enabled: !root.typing && !appController.midiLearning && !tutorial.running
+                        && (root.chosenKind() !== "step" || root.trackNameHasKeys)
+                        && !keysSheet.opened && !historyPanel.opened
+               onActivated: root.letGo() }
+    function letGo() {
+        songModel.clearChosenClip()
+        patternModel.clearNoteSelection()
+        root.trackNameHasKeys = false
+    }
     // A text field keeps its own undo; everywhere else undo is the song's.
     Shortcut { sequence: StandardKey.Undo; enabled: !root.typing
-               onActivated: songModel.undo() }
+               onActivated: appController.undo() }
     Shortcut { sequences: [StandardKey.Redo, "Ctrl+Y"]; enabled: !root.typing
-               onActivated: songModel.redo() }
+               onActivated: appController.redo() }
     // Finding an instrument is a search, so it answers to the search key.
     Shortcut { sequence: StandardKey.Find
                onActivated: { rail.reveal(false); instrumentPanel.findInstrument() } }
@@ -519,10 +571,14 @@ ApplicationWindow {
         onActivated: patternModel.selectStep(Math.min(patternModel.stepCount - 1, patternModel.selectedStep + 1)) }
     // The tracker runs down the screen, so Up and Down walk its rows; the
     // pitch of a row is moved with Shift held (Ctrl for an octave).
+    // While a track's name has the keys they walk the tracks instead, the
+    // way the arrows walk a track list that has focus.
     Shortcut { sequence: "Up"; enabled: !root.typing && !root.staffEditing
-        onActivated: patternModel.selectStep(Math.max(0, patternModel.selectedStep - 1)) }
+        onActivated: root.trackNameHasKeys ? root.walkTracks(-1)
+                                           : patternModel.selectStep(Math.max(0, patternModel.selectedStep - 1)) }
     Shortcut { sequence: "Down"; enabled: !root.typing && !root.staffEditing
-        onActivated: patternModel.selectStep(Math.min(patternModel.stepCount - 1, patternModel.selectedStep + 1)) }
+        onActivated: root.trackNameHasKeys ? root.walkTracks(1)
+                                           : patternModel.selectStep(Math.min(patternModel.stepCount - 1, patternModel.selectedStep + 1)) }
     // Several notes chosen in the piano roll are edited together; otherwise
     // the step under the cursor is.
     readonly property bool notesChosen: patternModel.noteSelectionCount > 1
@@ -538,45 +594,120 @@ ApplicationWindow {
                onActivated: root.transpose(12) }
     Shortcut { sequence: "Ctrl+Down"; enabled: !root.typing && !root.staffEditing
                onActivated: root.transpose(-12) }
-    // Every note of the open part, chosen.
+    // Every note of the open part, chosen; with Shift, every note not chosen.
     Shortcut { sequence: StandardKey.SelectAll; enabled: !root.typing && !root.staffEditing
                onActivated: patternModel.selectAllNotes() }
+    Shortcut { sequence: "Ctrl+Shift+A"; enabled: !root.typing && !root.staffEditing
+               onActivated: patternModel.invertNoteSelection() }
     // The tracker's own octave, moved without leaving the letter keys.
     Shortcut { sequence: "Ctrl+Left"; enabled: !root.typing
         onActivated: root.entryOctave = Math.max(0, root.entryOctave - 1) }
     Shortcut { sequence: "Ctrl+Right"; enabled: !root.typing
         onActivated: root.entryOctave = Math.min(8, root.entryOctave + 1) }
     Shortcut { sequences: ["Backspace", "Delete"]; enabled: !root.typing && !root.staffEditing
-        onActivated: root.notesChosen ? patternModel.deleteSelectedNotes()
-                                      : patternModel.clearStep(patternModel.selectedStep) }
+               onActivated: root.deleteChosen() }
     // Insert pushes later rows down; Shift+Backspace pulls them up.
     Shortcut { sequence: "Insert"; enabled: !root.typing
         onActivated: patternModel.insertStep(patternModel.selectedStep) }
     Shortcut { sequence: "Shift+Backspace"; enabled: !root.typing
         onActivated: patternModel.deleteAndShift(patternModel.selectedStep) }
-    // Copy and paste act on what was last chosen: a clip on the arrangement
-    // (pasted at the playhead's bar on the selected track), or the step.
-    property var clipSource: null
+    // The editing keys (Delete, Ctrl+C, Ctrl+D, the Alt arrows) act on what
+    // was chosen last (features/clip_drag_and_copy.feature): a clip clicked
+    // on the arrangement, else the notes chosen in the piano roll, else the
+    // step under the cursor. A press or a key that moves the step cursor
+    // hands the keys back from the clip to the step.
+    function chosenKind() {
+        if (songModel.chosenClip.track !== undefined) return "clip"
+        return root.notesChosen ? "notes" : "step"
+    }
+    // Only the producer's own move: the playhead opening a shorter part,
+    // which pulls the cursor back inside it, leaves the clip chosen.
     Connections {
         target: patternModel
-        function onSelectionChanged() {
-            root.clipSource = null
+        function onCursorUsed() {
+            songModel.clearChosenClip()
             root.trackNameHasKeys = false
         }
+        // Notes chosen after a clip are what was chosen last: the keys are
+        // theirs, and the clip is let go.
+        function onNoteSelectionChanged() {
+            if (patternModel.noteSelectionCount > 1) songModel.clearChosenClip()
+        }
+    }
+    function deleteChosen() {
+        switch (chosenKind()) {
+        case "clip": removeChosenClip(); break
+        case "notes": patternModel.deleteSelectedNotes(); break
+        default: patternModel.clearStep(patternModel.selectedStep)
+        }
+    }
+    function removeChosenClip() {
+        const clip = songModel.chosenClip
+        songModel.removeClip(clip.track, clip.startBar)
+    }
+    function duplicateChosen() {
+        switch (chosenKind()) {
+        case "clip": duplicateChosenClip(); break
+        case "notes": duplicateChosenNotes(); break
+        default: patternModel.duplicateSelected()
+        }
+    }
+    // A repeat that would run past the part or onto other notes says so
+    // rather than doing nothing, as a clip's does.
+    function duplicateChosenNotes() {
+        if (patternModel.duplicateSelectedNotes() === 0)
+            appController.notify("warning", qsTr("No room to repeat the chosen notes in this part"))
+    }
+    // A run built by pressing Ctrl+D again and again stops at the next clip,
+    // and says so rather than doing nothing.
+    function duplicateChosenClip() {
+        const clip = songModel.chosenClip
+        if (songModel.duplicateClip(clip.track, clip.startBar) < 0)
+            appController.notify("warning",
+                                 qsTr("No room after this clip on %1").arg(songModel.trackNames[clip.track]))
+    }
+    // Alt+Left/Right: the chosen clip a bar earlier or later, or the chosen
+    // notes' or the step's micro-timing a tick. A clip that would land on
+    // another, or before the first bar, stays where it is.
+    function nudgeChosen(direction) {
+        switch (chosenKind()) {
+        case "clip": moveChosenClip(direction); break
+        case "notes": patternModel.nudgeSelectedNotes(direction); break
+        default: nudgeMicroTiming(direction)
+        }
+    }
+    function moveChosenClip(bars) {
+        const clip = songModel.chosenClip
+        songModel.moveClip(clip.track, clip.startBar, clip.startBar + bars)
+    }
+    function nudgeMicroTiming(ticks) {
+        const micro = patternModel.selected.micro !== undefined ? patternModel.selected.micro : 0
+        patternModel.setSelectedMicroOffset(micro + ticks)
+    }
+    // Alt+Up/Down: the chosen notes, or the step, a step longer or shorter.
+    function lengthenChosen(ticks) {
+        switch (chosenKind()) {
+        case "notes": patternModel.lengthenSelectedNotes(ticks); break
+        default: lengthenStep(ticks)
+        }
+    }
+    function lengthenStep(ticks) {
+        const length = patternModel.selected.duration !== undefined ? patternModel.selected.duration : 120
+        patternModel.setSelectedDuration(ticks > 0 ? Math.min(1920, length + ticks) : Math.max(30, length + ticks))
     }
     // What the last copy took, so a paste puts back the same kind of thing:
     // "clip", "notes" or "step".
     property string copied: ""
     function copy() {
-        if (root.clipSource !== null) {
-            if (songModel.copyClipToClipboard(root.clipSource.track, root.clipSource.bar)) copied = "clip"
-        } else if (notesChosen) {
-            patternModel.copySelectedNotes()
-            copied = "notes"
-        } else {
-            patternModel.copySelected()
-            copied = "step"
+        switch (chosenKind()) {
+        case "clip": copyChosenClip(); break
+        case "notes": patternModel.copySelectedNotes(); copied = "notes"; break
+        default: patternModel.copySelected(); copied = "step"
         }
+    }
+    function copyChosenClip() {
+        const clip = songModel.chosenClip
+        if (songModel.copyClipToClipboard(clip.track, clip.startBar)) copied = "clip"
     }
     function paste() {
         if (copied === "clip" && songModel.clipCopied)
@@ -589,29 +720,65 @@ ApplicationWindow {
     Shortcut { sequence: StandardKey.Copy; enabled: !root.typing; onActivated: root.copy() }
     Shortcut { sequence: StandardKey.Paste; enabled: !root.typing; onActivated: root.paste() }
     Shortcut { sequence: "Ctrl+D"; enabled: !root.typing
-               onActivated: patternModel.duplicateSelected() }
+               onActivated: root.duplicateChosen() }
+    // Cutting, joining and looping clips (features/clip_split_and_join.feature)
+    // act on the chosen clip, else on the clip under the playhead on the
+    // selected track. Each refusal says why rather than doing nothing.
+    function arrangedClip() {
+        return chosenKind() === "clip" ? songModel.chosenClip
+                                       : songModel.clipCovering(songModel.selectedTrack, transport.bar)
+    }
+    function splitAtPlayhead() {
+        const clip = arrangedClip()
+        const bar = transport.bar
+        if (clip.track === undefined)
+            appController.notify("warning", qsTr("The playhead is not inside a clip on %1")
+                                            .arg(songModel.trackNames[songModel.selectedTrack]))
+        else if (bar < clip.startBar || bar >= clip.startBar + clip.bars)
+            appController.notify("warning", qsTr("The playhead is not inside the chosen clip"))
+        else if (clip.bars < 2)
+            appController.notify("warning", qsTr("A one-bar clip has no bar line inside it to split at"))
+        else if (!songModel.splitClipAt(clip.track, bar))
+            appController.notify("warning", qsTr("A clip splits after its first bar: move the playhead later"))
+    }
+    // The piece after, else the piece before: straight after Ctrl+E the
+    // piece from the cut is chosen, so Ctrl+J puts the clip back together.
+    function joinWithNeighbour() {
+        const clip = arrangedClip()
+        if (clip.track === undefined)
+            appController.notify("warning", qsTr("The playhead is not inside a clip on %1")
+                                            .arg(songModel.trackNames[songModel.selectedTrack]))
+        else if (!songModel.joinClipWithNeighbour(clip.track, clip.startBar))
+            appController.notify("warning", qsTr("Only clips of the same pattern, end to end, join"))
+    }
+    // With nothing chosen, the playhead's bar is looped.
+    function loopArranged() {
+        if (chosenKind() === "clip") songModel.loopClip(songModel.chosenClip.track, songModel.chosenClip.startBar)
+        else songModel.toggleLoopOver(transport.bar, transport.bar + 1)
+    }
+    Shortcut { sequence: "Ctrl+E"; enabled: !root.typing; onActivated: root.splitAtPlayhead() }
+    Shortcut { sequence: "Ctrl+J"; enabled: !root.typing; onActivated: root.joinWithNeighbour() }
+    // Ctrl+L stays solo, which the tracking keys reach for all the time.
+    Shortcut { sequence: "Ctrl+Shift+L"; enabled: !root.typing; onActivated: root.loopArranged() }
     // Mute and solo the selected mixer track. Ctrl+S is Save, so solo is Ctrl+L
     // ("listen alone") rather than fighting the file shortcut.
     Shortcut { sequence: "Ctrl+M"; enabled: !root.typing
                onActivated: songModel.toggleMute(songModel.selectedTrack) }
     Shortcut { sequence: "Ctrl+L"; enabled: !root.typing
                onActivated: songModel.toggleSolo(songModel.selectedTrack) }
-    // Alt nudges feel without leaving the letter keys: micro-timing sideways,
-    // note length up and down by one step.
+    // Alt nudges without leaving the letter keys: sideways the chosen clip a
+    // bar, or the micro-timing of the chosen notes or the step; up and down
+    // their length by a step.
+    // A clip has no length key, so up and down stand aside while one is
+    // chosen rather than lengthen a step that may not even be on screen.
     Shortcut { sequence: "Alt+Left"; enabled: !root.typing
-        onActivated: patternModel.setSelectedMicroOffset(
-            (patternModel.selected.micro !== undefined ? patternModel.selected.micro : 0) - 1) }
+               onActivated: root.nudgeChosen(-1) }
     Shortcut { sequence: "Alt+Right"; enabled: !root.typing
-        onActivated: patternModel.setSelectedMicroOffset(
-            (patternModel.selected.micro !== undefined ? patternModel.selected.micro : 0) + 1) }
-    Shortcut { sequence: "Alt+Down"; enabled: !root.typing
-        onActivated: patternModel.setSelectedDuration(
-            Math.max(30, (patternModel.selected.duration !== undefined
-                          ? patternModel.selected.duration : 120) - 120)) }
-    Shortcut { sequence: "Alt+Up"; enabled: !root.typing
-        onActivated: patternModel.setSelectedDuration(
-            Math.min(1920, (patternModel.selected.duration !== undefined
-                            ? patternModel.selected.duration : 120) + 120)) }
+               onActivated: root.nudgeChosen(1) }
+    Shortcut { sequence: "Alt+Down"; enabled: !root.typing && root.chosenKind() !== "clip"
+               onActivated: root.lengthenChosen(-120) }
+    Shortcut { sequence: "Alt+Up"; enabled: !root.typing && root.chosenKind() !== "clip"
+               onActivated: root.lengthenChosen(120) }
     // Ctrl+1..0 toggles steps 0..9; Ctrl+Shift+1..6 toggles steps 10..15.
     // Digits alone stay with the tracker's note layout. Declared outright
     // rather than through a Repeater so the shortcuts actually register.
@@ -655,10 +822,29 @@ ApplicationWindow {
         onActivated: tutorial.running ? tutorial.skipToAsk() : tutorial.start()
     }
 
+    // Alt and a number pick a view, in the order of the chips. Alt is free:
+    // the note keys ignore it and it is otherwise held only with the arrows.
+    // Declared outright, as the step keys are, so that they register.
+    Shortcut { sequence: "Alt+1"; enabled: !root.typing; onActivated: root.showView(root.viewOrder[0]) }
+    Shortcut { sequence: "Alt+2"; enabled: !root.typing; onActivated: root.showView(root.viewOrder[1]) }
+    Shortcut { sequence: "Alt+3"; enabled: !root.typing; onActivated: root.showView(root.viewOrder[2]) }
+    Shortcut { sequence: "Alt+4"; enabled: !root.typing; onActivated: root.showView(root.viewOrder[3]) }
+    Shortcut { sequence: "Alt+5"; enabled: !root.typing; onActivated: root.showView(root.viewOrder[4]) }
+    Shortcut { sequence: "Alt+6"; enabled: !root.typing; onActivated: root.showView(root.viewOrder[5]) }
+    Shortcut { sequence: "Alt+7"; enabled: !root.typing; onActivated: root.showView(root.viewOrder[6]) }
+    Shortcut { sequence: "Alt+8"; enabled: !root.typing; onActivated: root.showView(root.viewOrder[7]) }
+    Shortcut { sequence: "Alt+9"; enabled: !root.typing; onActivated: root.showView(root.viewOrder[8]) }
+    // Ctrl+, is where preferences live elsewhere.
+    Shortcut { sequence: "Ctrl+,"; enabled: !root.typing; onActivated: root.toggleSettings() }
+    // A new instrument track, as +TRK makes it: selected, so the note keys
+    // write to it straight away.
+    Shortcut { sequence: "Ctrl+T"; enabled: !root.typing; onActivated: appController.addTrack() }
+
     header: TransportBar {
         view: root.view
+        views: root.viewOrder
         focusHome: noteEntry
-        onViewPicked: name => root.view = name
+        onViewPicked: name => root.showView(name)
         onHistoryRequested: historyPanel.open()
     }
 
@@ -690,7 +876,8 @@ ApplicationWindow {
         parent: root.Overlay.overlay
         z: 900
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom; anchors.bottomMargin: 16
+        // Above the hint line, never over what it says.
+        anchors.bottom: parent.bottom; anchors.bottomMargin: 16 + hintLine.height
     }
 
     // Note entry from the computer keyboard, laid out the way a tracker has
@@ -715,6 +902,18 @@ ApplicationWindow {
             "T": 19, "6": 20, "Y": 21, "7": 22, "U": 23, "I": 24
         })
 
+        // What a key does to the track whose name has the keys.
+        readonly property var trackCommands: ({
+            "M": track => songModel.toggleMute(track),
+            "S": track => songModel.toggleSolo(track),
+            "A": track => songModel.toggleArm(track),
+            "F2": track => renamePopup.ask("TRACK", track, songModel.trackNames[track])
+        })
+        function trackCommandFor(event) {
+            if (event.modifiers & Qt.ShiftModifier) return undefined
+            return trackCommands[event.key === Qt.Key_F2 ? "F2" : event.text.toUpperCase()]
+        }
+
         function semitoneFor(text) {
             var glyph = text.toUpperCase()
             if (lowerRow[glyph] !== undefined) return lowerRow[glyph]
@@ -738,13 +937,13 @@ ApplicationWindow {
                 event.accepted = true
                 return
             }
-            // M is a note, except straight after a track's name was clicked:
-            // then it mutes that track (features/track_list.feature). Any other
-            // note ends that, so a phrase typed after choosing a track keeps
-            // its Ms.
-            if (root.trackNameHasKeys && event.text.toUpperCase() === "M"
-                && !(event.modifiers & Qt.ShiftModifier)) {
-                songModel.toggleMute(songModel.selectedTrack)
+            // Straight after a track's name was clicked, M, S, A and F2 act
+            // on that track (features/track_list.feature) and the mode stays.
+            // Any other note ends it, so a phrase typed after choosing a track
+            // keeps its Ms and Ss.
+            var command = root.trackNameHasKeys ? trackCommandFor(event) : undefined
+            if (command !== undefined) {
+                command(songModel.selectedTrack)
                 event.accepted = true
                 return
             }
@@ -795,7 +994,8 @@ ApplicationWindow {
 
     // Every key the window answers, listed.
     Shortcut { sequence: "Ctrl+/"; onActivated: keysSheet.opened ? keysSheet.close() : keysSheet.open() }
-    KeysSheet { id: keysSheet; parent: root.Overlay.overlay }
+    KeysSheet { id: keysSheet; parent: root.Overlay.overlay
+                onClosed: noteEntry.forceActiveFocus() }
 
     Shortcut { sequence: "Ctrl+["; onActivated: rail.toggle() }
     Shortcut { sequence: "Ctrl+]"; onActivated: mixer.toggle() }
@@ -824,12 +1024,20 @@ ApplicationWindow {
         readonly property bool roomy: root.uiFlag("ui/dockWhenRoomy", false)
                                       && width >= rail.barWidth + mixer.barWidth + 1100
 
+        // What the pointer rests on and the gestures it answers, along the
+        // foot of the window under the bars and the editors.
+        HintLine {
+            id: hintLine
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            shown: root.hintLineShown
+        }
+
         // ---------------------------------------------------------------- rail
         SideBar {
             id: rail
             objectName: "rail"
             z: 2
-            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+            anchors { left: parent.left; top: parent.top; bottom: hintLine.top }
             edge: "left"
             title: qsTr("DEVICES")
             autoHide: root.uiFlag("ui/autoHideRail", true)
@@ -901,7 +1109,7 @@ ApplicationWindow {
         // -------------------------------------------------------------- editors
         Rectangle {
             objectName: "editorArea"
-            anchors { left: rail.right; right: mixer.left; top: parent.top; bottom: parent.bottom }
+            anchors { left: rail.right; right: mixer.left; top: parent.top; bottom: hintLine.top }
             color: Theme.bg
             Flickable {
                 id: editorScroll
@@ -999,14 +1207,8 @@ ApplicationWindow {
                                 }
                             }
                         }
-                        // The hint gives way first: it elides before the
-                        // title, the stem or the length is pushed off.
-                        Label { text: qsTr("SPACE play  |  HOME rewind  |  ARROWS move  |  SHIFT+UP/DOWN transpose  |  INSERT push  |  ALT nudge  |  CTRL+D duplicate  |  CTRL+M mute  |  CTRL+L solo")
-                            color: Theme.muted; font.pixelSize: 10
-                            // It takes only the room left over, so the names
-                            // never elide while it still shows a word.
-                            Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredWidth: 0
-                            horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft }
+                        // The room left over, so the chips sit at the row's end.
+                        Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
                         // SETTINGS: the machine's audio, MIDI and window
                         // settings, in the editors' place. A second press goes
                         // back to the view it was opened from.
@@ -1016,9 +1218,9 @@ ApplicationWindow {
                                objectName: "viewSETTINGS"; text: ""
                                implicitWidth: 28; implicitHeight: 20
                                accessibleLabel: "Settings: audio device, MIDI and window"
+                               hint: qsTr("Settings (Ctrl+,)")
                                on: root.view === "SETTINGS"
-                               onClicked: root.view = root.view === "SETTINGS" ? root.viewBeforeSettings
-                                                                               : root.openSettings()
+                               onClicked: root.toggleSettings()
                                Item {
                                    anchors.centerIn: parent
                                    width: 13; height: 13
@@ -1044,9 +1246,9 @@ ApplicationWindow {
                                        color: settingsChip.on ? Theme.acid : Theme.bg
                                    }
                                } }
-                        // The guided tour, at the end of the keys it explains.
+                        // Every key the window answers, then the guided tour.
                         // Lit while the tour runs; a press starts it or sends
-                        // it away. The hints beside it elide to make room.
+                        // it away.
                         Chip { objectName: "keysButton"; text: "?"
                                implicitHeight: 20; implicitWidth: 26
                                hint: qsTr("Keyboard shortcuts (Ctrl+/)")
@@ -1150,7 +1352,10 @@ ApplicationWindow {
                         }
                         headerHasKeys: root.trackNameHasKeys
                         pickTrack: root.pickTrack
-                        onClipChosen: (track, bar) => root.clipSource = { track: track, bar: bar }
+                        onClipChosen: function(track, bar) {
+                            songModel.chooseClip(track, bar)
+                            root.trackNameHasKeys = false
+                        }
                     }
 
                     LauncherView {
@@ -1250,7 +1455,7 @@ ApplicationWindow {
             id: mixer
             objectName: "mixer"
             z: 2
-            anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+            anchors { right: parent.right; top: parent.top; bottom: hintLine.top }
             edge: "right"
             title: qsTr("MIXER")
             autoHide: root.uiFlag("ui/autoHideMixer", true)

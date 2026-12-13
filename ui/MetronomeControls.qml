@@ -37,37 +37,25 @@ ColumnLayout {
     }
     RowLayout {
         spacing: 2
-        Slider {
+        DialSlider {
             objectName: "clickLevel"
             Layout.preferredWidth: 64; implicitHeight: 14
             padding: 0
-            // A slider keeps no keyboard focus, so the editors keep the keys.
-            focusPolicy: Qt.NoFocus
             from: -60; to: 6; stepSize: 0.5
+            // A double-click puts the click back at the level it ships with,
+            // MetronomeSettings' level_db; the dials gate holds the two equal.
+            defaultValue: -6
             value: songModel.metronomeLevelDb
-            onMoved: songModel.setMetronomeLevelDb(value)
-            HoverHandler { id: clickLevelHover }
-            ToolTip.visible: clickLevelHover.hovered || pressed
-            ToolTip.delay: pressed ? 0 : 600
-            ToolTip.text: qsTr("Click level %1 dB").arg(songModel.metronomeLevelDb.toFixed(1))
-            background: Rectangle {
-                x: parent.leftPadding; y: parent.topPadding + parent.availableHeight / 2 - height / 2
-                width: parent.availableWidth; height: 3; radius: 1.5
-                color: Theme.line
-                Rectangle {
-                    width: parent.width * parent.parent.visualPosition; height: parent.height
-                    radius: 1.5; color: songModel.metronomeOn ? Theme.acid : Theme.muted
-                }
-            }
-            handle: Rectangle {
-                x: parent.leftPadding + parent.visualPosition * (parent.availableWidth - width)
-                y: parent.topPadding + parent.availableHeight / 2 - height / 2
-                width: 10; height: 10; radius: 5
-                color: songModel.metronomeOn ? Theme.acid : Theme.muted
-                border.color: Theme.onAccent; border.width: 2
-            }
+            accent: Theme.acid
+            lit: songModel.metronomeOn
+            handleSize: 10; grooveThickness: 3
+            hint: qsTr("Click level %1 dB").arg(songModel.metronomeLevelDb.toFixed(1))
+            label: qsTr("CLICK LEVEL")
+            readout: clickLevelReadout.text + " dB"
+            onAdjusted: function(v) { songModel.setMetronomeLevelDb(v) }
         }
         Label {
+            id: clickLevelReadout
             objectName: "clickLevelReadout"
             Layout.preferredWidth: 26
             horizontalAlignment: Text.AlignRight

@@ -87,8 +87,10 @@ Rectangle {
         ColumnLayout {
             Layout.fillWidth: true; spacing: 10
             ValueDial {
+                objectName: "velocityDial"
                 Layout.fillWidth: true
                 label: qsTr("VELOCITY"); from: 0; to: 1
+                readoutScale: 127
                 value: inspector.selection.velocity !== undefined
                        ? inspector.selection.velocity : 0
                 readout: inspector.selection.velocityUnits !== undefined
@@ -128,6 +130,7 @@ Rectangle {
             ValueDial {
                 Layout.fillWidth: true
                 label: qsTr("PROBABILITY"); from: 0; to: 1
+                readoutScale: 100
                 accent: Theme.amber
                 value: inspector.selection.probability !== undefined
                        ? inspector.selection.probability : 1
@@ -280,6 +283,8 @@ Rectangle {
                        ? inspector.selection.lockValue : 0
                 readout: inspector.selection.hasLock
                          ? inspector.selection.lockText : qsTr("none")
+                // The readout is the tracker's effect column, not a number.
+                parseReadout: null
                 onMoved: function(v) {
                     patternModel.setSelectedLock(inspector.selection.lockIndex, v,
                                                  inspector.selection.lockModulation)

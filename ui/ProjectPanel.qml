@@ -57,19 +57,19 @@ ColumnLayout {
         objectName: "projectActions"
         Layout.fillWidth: true; Layout.minimumWidth: 0
         columns: 2; columnSpacing: 4; rowSpacing: 4
-        Chip { objectName: "newProjectButton"; text: qsTr("NEW")
+        Chip { objectName: "newProjectButton"; text: qsTr("NEW"); hint: qsTr("Start a new session (Ctrl+N)")
             Layout.fillWidth: true
             onClicked: root.newRequested() }
-        Chip { objectName: "openProjectButton"; text: qsTr("OPEN")
+        Chip { objectName: "openProjectButton"; text: qsTr("OPEN"); hint: qsTr("Open a project (Ctrl+O)")
             Layout.fillWidth: true
             onClicked: root.openRequested() }
-        Chip { objectName: "saveProjectButton"; text: qsTr("SAVE")
+        Chip { objectName: "saveProjectButton"; text: qsTr("SAVE"); hint: qsTr("Save (Ctrl+S)")
             Layout.fillWidth: true
             // Lit while there is something on screen that is not
             // on disk.
             on: songModel.dirty
             onClicked: root.saveRequested() }
-        Chip { objectName: "saveAsProjectButton"; text: qsTr("SAVE AS")
+        Chip { objectName: "saveAsProjectButton"; text: qsTr("SAVE AS"); hint: qsTr("Save to a new file (Ctrl+Shift+S)")
             Layout.fillWidth: true
             onClicked: root.saveAsRequested() }
         // Another song alongside this one, in a window of its own.
@@ -126,6 +126,7 @@ ColumnLayout {
         Chip {
             objectName: "exportButton"
             text: qsTr("BOUNCE"); accent: Theme.amber
+            hint: qsTr("Bounce the arrangement to disk (Ctrl+Shift+R)")
             Layout.fillWidth: true; Layout.preferredWidth: implicitWidth; Layout.minimumWidth: 40
             onClicked: root.exportRequested()
         }

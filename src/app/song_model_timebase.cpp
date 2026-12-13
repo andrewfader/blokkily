@@ -144,9 +144,12 @@ bool SongModel::setMeter(int bar, int numerator, int denominator) {
     if (meter == song_.meter) return true;
     checkpoint();
     const auto before = song_.meter;
+    const auto* chosen = chosenClipInSong();
     song_.meter = std::move(meter);
-    // Clips and tempo points keep their bar numbers (decision 9).
+    // Clips and tempo points keep their bar numbers (decision 9), and the
+    // chosen clip is still chosen where its bar now starts.
     blokkily::rebar(song_, before);
+    if (chosen != nullptr) chosen_clip_->start = chosen->start;
     announceTimebase();
     notifyStructureChanged();
     return true;

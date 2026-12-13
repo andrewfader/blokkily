@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <set>
 
 namespace {
@@ -47,12 +48,25 @@ void SongModel::restore(Snapshot snapshot) {
             if (!(snapshot.song.tracks[index].input == song_.tracks[index].input)) return true;
         return false;
     }();
+    // A step of history says nothing of where tracks went, so the chosen
+    // clip is known again by the part it plays: on the same track and bar
+    // after a track move is undone sits another track's clip, not this one.
+    // A track brought back or taken away renumbers the parts as well, so
+    // then nothing says the clip found there is the one that was chosen.
+    const auto* chosen = chosenClipInSong();
+    const auto chosen_pattern = chosen != nullptr ? std::optional{chosen->pattern} : std::nullopt;
+    const auto tracks_before = song_.tracks.size();
     song_ = std::move(snapshot.song);
+    const auto* chosen_now = chosenClipInSong();
+    const bool choice_stands = chosen_now != nullptr && chosen_now->pattern == chosen_pattern &&
+                               song_.tracks.size() == tracks_before;
     current_section_ = qBound(0, snapshot.current_section,
                               std::max(0, static_cast<int>(song_.sections.size()) - 1));
     selected_track_ = qBound(0, snapshot.selected_track,
                              static_cast<int>(song_.tracks.size()) - 1);
     state_id_ = snapshot.id;
+    // Let go only now, with the selection back in range for whoever listens.
+    if (!choice_stands) clearChosenClip();
     peaks_.assign(song_.tracks.size(), 0.0F);
     // A step taken back cannot be merged with the next move of a control,
     // and a gesture still open records itself again from here.
@@ -78,11 +92,17 @@ void SongModel::beginGesture() {
 }
 
 void SongModel::endGesture() {
+    last_gesture_step_ = gesture_open_ && gesture_recorded_ ? std::optional{state_id_} : std::nullopt;
     gesture_open_ = false;
     gesture_recorded_ = false;
 }
 
+void SongModel::continueLastGesture() {
+    if (gesture_open_ && !gesture_recorded_ && last_gesture_step_ == state_id_) gesture_recorded_ = true;
+}
+
 void SongModel::checkpoint(const QString& merge) {
+    nameStepsOnceEditLands();
     if (gesture_open_) {
         if (gesture_recorded_) return;
         gesture_recorded_ = true;
@@ -109,6 +129,18 @@ void SongModel::checkpoint(const QString& merge) {
     // A new step for the history to list, whether or not undo or redo
     // became possible.
     emit historyChanged();
+}
+
+void SongModel::nameStepsOnceEditLands() {
+    if (step_names_pending_) return;
+    step_names_pending_ = true;
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            step_names_pending_ = false;
+            emit stepNamesChanged();
+        },
+        Qt::QueuedConnection);
 }
 
 void SongModel::resetHistory() {
@@ -217,58 +249,145 @@ void SongModel::pruneHistory() {
 }
 
 namespace {
-// What one step changed, said in a few words, read from the song before it
-// and after it.
+// How many notes sound in the song's patterns: a chord is one for each of
+// its voices, so a voice added to a step that already plays is a note added.
+std::size_t notes_in(const blokkily::Song& song) {
+    std::size_t notes = 0;
+    for (const auto& slot : song.patterns)
+        for (const auto& trigger : slot.pattern.events())
+            if (const auto* chord = std::get_if<blokkily::Chord>(&trigger.musical_data))
+                notes += std::max<std::size_t>(1, chord->intervals.size());
+            else
+                ++notes;
+    return notes;
+}
+
+// How long one clip sounds for, its repeats and trims taken in.
+blokkily::Tick span_of(const blokkily::Song& song, const blokkily::Clip& clip) {
+    return clip.pattern < song.patterns.size() ? clip.span(song.patterns[clip.pattern].pattern.length()) : 0;
+}
+
+// How long every clip of the song sounds for, added up. A split or a join
+// changes how many clips there are but not this; placing or removing one does.
+blokkily::Tick clip_time(const blokkily::Song& song) {
+    blokkily::Tick total = 0;
+    for (const auto& clip : song.clips) total += span_of(song, clip);
+    return total;
+}
+
+// Whether two racks of inserts are set the same: the same effects, bypassed
+// and set alike. A plugin's state blob is left out, since it is captured
+// afresh with any step and would name every step after the effect.
+bool same_rack(const std::vector<blokkily::EffectSlot>& before, const std::vector<blokkily::EffectSlot>& after) {
+    return std::ranges::equal(before, after, [](const blokkily::EffectSlot& was, const blokkily::EffectSlot& now) {
+        return was.bypass == now.bypass && was.parameters == now.parameters && was.sidechain == now.sidechain;
+    });
+}
+
+// What changed among the clips, or nothing when they are as they were. Read
+// from the clips' own repeats and trims, not from how long they sound: a
+// pattern made longer lengthens its clips without one of them being touched.
+QString describe_clip_change(const blokkily::Song& before, const blokkily::Song& after) {
+    if (after.clips.size() != before.clips.size()) {
+        const bool same_time = clip_time(after) == clip_time(before);
+        if (after.clips.size() > before.clips.size())
+            return same_time ? SongModel::tr("Clip split") : SongModel::tr("Clip placed");
+        return same_time ? SongModel::tr("Clips joined") : SongModel::tr("Clip removed");
+    }
+    for (std::size_t index = 0; index < after.clips.size(); ++index) {
+        const auto& was = before.clips[index];
+        const auto& now = after.clips[index];
+        if (now.start != was.start || now.track != was.track) return SongModel::tr("Clip moved");
+        if (now.repeats == was.repeats && now.length == was.length && now.offset == was.offset) continue;
+        return span_of(after, now) > span_of(before, was) ? SongModel::tr("Clip lengthened")
+                                                           : SongModel::tr("Clip shortened");
+    }
+    return {};
+}
+
+// What changed on one track's strip, wiring or rack, or nothing.
+QString describe_track_change(const blokkily::Track& was, const blokkily::Track& now) {
+    const auto name = QString::fromStdString(now.name);
+    if (!(was.instrument.format == now.instrument.format && was.instrument.path == now.instrument.path &&
+          was.instrument.identifier == now.instrument.identifier))
+        return SongModel::tr("%1 instrument changed").arg(name);
+    if (was.inserts.size() != now.inserts.size())
+        return now.inserts.size() > was.inserts.size() ? SongModel::tr("%1 effect added").arg(name)
+                                                       : SongModel::tr("%1 effect removed").arg(name);
+    if (!same_rack(was.inserts, now.inserts)) return SongModel::tr("%1 effect changed").arg(name);
+    if (!(was.mix == now.mix)) return SongModel::tr("%1 mix changed").arg(name);
+    if (was.sends != now.sends) return SongModel::tr("%1 send changed").arg(name);
+    if (!(was.arp == now.arp)) return SongModel::tr("%1 arpeggiator changed").arg(name);
+    if (was.colour != now.colour) return SongModel::tr("%1 colour changed").arg(name);
+    if (!(was.automation == now.automation)) return SongModel::tr("%1 automation edited").arg(name);
+    if (was.automation_mode != now.automation_mode) return SongModel::tr("%1 automation mode changed").arg(name);
+    if (was.frozen != now.frozen) return now.frozen ? SongModel::tr("%1 frozen").arg(name)
+                                                    : SongModel::tr("%1 unfrozen").arg(name);
+    if (!(was.source == now.source)) return SongModel::tr("%1 output changed").arg(name);
+    return {};
+}
+
+// What one step changed, said in a few words a musician would use, read
+// from the song before it and after it. The HISTORY panel lists steps by
+// it, and UNDO and REDO name the step they would take by it.
 QString describe_step(const blokkily::Song& before, const blokkily::Song& after) {
-    const auto plural = [](std::size_t count, const char* one) {
-        return count == 1 ? QString::fromLatin1(one) : QStringLiteral("%1 %2s").arg(count).arg(one);
-    };
     if (after.tracks.size() != before.tracks.size())
-        return after.tracks.size() > before.tracks.size() ? QStringLiteral("Track added")
-                                                          : QStringLiteral("Track deleted");
+        return after.tracks.size() > before.tracks.size() ? SongModel::tr("Track added")
+                                                          : SongModel::tr("Track deleted");
     for (std::size_t index = 0; index < after.tracks.size(); ++index)
         if (after.tracks[index].name != before.tracks[index].name) {
             bool moved = false;
             for (const auto& track : before.tracks) moved = moved || track.name == after.tracks[index].name;
-            return moved ? QStringLiteral("Tracks reordered")
-                         : QStringLiteral("Track renamed %1").arg(QString::fromStdString(after.tracks[index].name));
+            return moved ? SongModel::tr("Tracks reordered")
+                         : SongModel::tr("Track renamed %1").arg(QString::fromStdString(after.tracks[index].name));
         }
     if (after.sections.size() != before.sections.size())
-        return after.sections.size() > before.sections.size() ? QStringLiteral("Pattern added")
-                                                              : QStringLiteral("Pattern deleted");
-    std::size_t notes_before = 0, notes_after = 0;
-    for (const auto& slot : before.patterns) notes_before += slot.pattern.events().size();
-    for (const auto& slot : after.patterns) notes_after += slot.pattern.events().size();
-    if (notes_after > notes_before) return plural(notes_after - notes_before, "step") + QStringLiteral(" written");
-    if (notes_after < notes_before) return plural(notes_before - notes_after, "step") + QStringLiteral(" cleared");
-    if (after.clips.size() != before.clips.size())
-        return after.clips.size() > before.clips.size() ? QStringLiteral("Clip placed")
-                                                        : QStringLiteral("Clip removed");
-    for (std::size_t index = 0; index < after.clips.size(); ++index)
-        if (after.clips[index].start != before.clips[index].start ||
-            after.clips[index].repeats != before.clips[index].repeats ||
-            after.clips[index].track != before.clips[index].track)
-            return QStringLiteral("Clip moved");
-    if (after.audio_clips != before.audio_clips) return QStringLiteral("Audio clip edited");
-    for (std::size_t index = 0; index < after.tracks.size(); ++index) {
-        const auto name = QString::fromStdString(after.tracks[index].name);
-        const auto& was = before.tracks[index];
-        const auto& now = after.tracks[index];
-        if (!(was.instrument.format == now.instrument.format && was.instrument.path == now.instrument.path &&
-              was.instrument.identifier == now.instrument.identifier))
-            return QStringLiteral("%1 instrument").arg(name);
-        if (was.inserts.size() != now.inserts.size())
-            return QStringLiteral("%1 effect %2").arg(name, now.inserts.size() > was.inserts.size()
-                                                                ? QStringLiteral("added") : QStringLiteral("removed"));
-        if (!(was.mix == now.mix)) return QStringLiteral("%1 mix").arg(name);
-        if (was.colour != now.colour) return QStringLiteral("%1 colour").arg(name);
-        if (!(was.automation == now.automation)) return QStringLiteral("%1 automation").arg(name);
+        return after.sections.size() > before.sections.size() ? SongModel::tr("Pattern added")
+                                                              : SongModel::tr("Pattern deleted");
+    const auto notes_before = notes_in(before);
+    const auto notes_after = notes_in(after);
+    if (notes_after > notes_before) {
+        const auto added = notes_after - notes_before;
+        return added == 1 ? SongModel::tr("Note added") : SongModel::tr("%1 notes added").arg(added);
     }
-    if (!(after.tempo == before.tempo)) return QStringLiteral("Tempo");
-    if (!(after.meter == before.meter)) return QStringLiteral("Meter");
-    if (after.master_gain_db != before.master_gain_db) return QStringLiteral("Master level");
-    if (after.returns != before.returns) return QStringLiteral("Returns");
-    return QStringLiteral("Notes edited");
+    if (notes_after < notes_before) {
+        const auto removed = notes_before - notes_after;
+        return removed == 1 ? SongModel::tr("Note removed") : SongModel::tr("%1 notes removed").arg(removed);
+    }
+    // Before the clips: a new meter moves every clip to keep its bar.
+    if (!(after.meter == before.meter)) return SongModel::tr("Meter changed");
+    for (std::size_t index = 0; index < after.patterns.size() && index < before.patterns.size(); ++index)
+        if (after.patterns[index].pattern.length() != before.patterns[index].pattern.length())
+            return SongModel::tr("Pattern length changed");
+    if (const auto clips = describe_clip_change(before, after); !clips.isEmpty()) return clips;
+    if (after.audio_clips != before.audio_clips) return SongModel::tr("Audio clip edited");
+    for (std::size_t index = 0; index < after.tracks.size(); ++index)
+        if (const auto track = describe_track_change(before.tracks[index], after.tracks[index]); !track.isEmpty())
+            return track;
+    if (!(after.tempo == before.tempo)) return SongModel::tr("Tempo changed");
+    if (after.master_gain_db != before.master_gain_db) return SongModel::tr("Master level changed");
+    if (after.returns != before.returns) return SongModel::tr("Return tracks changed");
+    if (!same_rack(before.master_inserts, after.master_inserts)) return SongModel::tr("Master effects changed");
+    for (std::size_t index = 0; index < after.sections.size(); ++index) {
+        const auto& was = before.sections[index];
+        const auto& now = after.sections[index];
+        if (now.name != was.name)
+            return SongModel::tr("Pattern renamed %1").arg(QString::fromStdString(now.name));
+        if (!(now == was)) return SongModel::tr("Key or meter of %1 changed").arg(QString::fromStdString(now.name));
+    }
+    for (std::size_t index = 0; index < after.patterns.size() && index < before.patterns.size(); ++index)
+        if (after.patterns[index].pattern.swing() != before.patterns[index].pattern.swing())
+            return SongModel::tr("Swing changed");
+    if (!(after.tuning == before.tuning) || !(after.scale == before.scale) ||
+        after.root_degree != before.root_degree || after.auto_scale != before.auto_scale)
+        return SongModel::tr("Tuning or scale changed");
+    if (!(after.modulators == before.modulators)) return SongModel::tr("Modulation changed");
+    if (!(after.launcher == before.launcher)) return SongModel::tr("Scenes changed");
+    if (!(after.midi_bindings == before.midi_bindings)) return SongModel::tr("Controller mapping changed");
+    if (after.notes != before.notes) return SongModel::tr("Song notes edited");
+    // What is left is a note moved, lengthened or played harder: the same
+    // notes, edited.
+    return SongModel::tr("Notes edited");
 }
 } // namespace
 
@@ -281,10 +400,6 @@ QVariantList SongModel::history() const {
         if (!found->second.parent) break;
         found = history_.find(*found->second.parent);
     }
-    const auto song_at = [this](std::uint64_t id) -> const blokkily::Song& {
-        const auto& node = history_.at(id);
-        return id == state_id_ ? song_ : node.snapshot.song;
-    };
     // Depth first from the start, a step's later branches indented under it.
     std::uint64_t root = history_.begin()->first;
     for (const auto& [id, node] : history_)
@@ -294,8 +409,8 @@ QVariantList SongModel::history() const {
         const auto [id, depth] = pending.back();
         pending.pop_back();
         const auto& node = history_.at(id);
-        QString label = QStringLiteral("Start");
-        if (node.parent) label = describe_step(song_at(*node.parent), song_at(id));
+        QString label = tr("Start");
+        if (node.parent) label = stepLabel(id);
         list.push_back(QVariantMap{{"id", static_cast<qint64>(id)},
                                    {"label", label},
                                    {"time", QDateTime::fromMSecsSinceEpoch(node.made).toString("HH:mm:ss")},
@@ -308,6 +423,25 @@ QVariantList SongModel::history() const {
     }
     return list;
 }
+
+const blokkily::Song& SongModel::songAtStep(std::uint64_t id) const {
+    // The step the song is at is stored only when it is left; until then the
+    // live song is that step.
+    return id == state_id_ ? song_ : history_.at(id).snapshot.song;
+}
+
+QString SongModel::stepLabel(std::uint64_t id) const {
+    const auto& node = history_.at(id);
+    if (!node.parent) return tr("Start");
+    // CLEAR takes tracks, clips and notes away at once, and reading the two
+    // songs would name only the first of them.
+    if (node.cleared_song) return tr("Song cleared");
+    return describe_step(songAtStep(*node.parent), songAtStep(id));
+}
+
+QString SongModel::undoLabel() const { return canUndo() ? stepLabel(state_id_) : QString(); }
+
+QString SongModel::redoLabel() const { return canRedo() ? stepLabel(*history_.at(state_id_).next) : QString(); }
 
 void SongModel::markSaved() {
     saved_id_ = state_id_;

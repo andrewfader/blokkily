@@ -603,6 +603,25 @@ void AppController::clearEverything() {
     emit statusChanged();
 }
 
+bool AppController::undo() {
+    if (song_ == nullptr) return false;
+    // Named before the step is taken: afterwards the label is the step before.
+    const auto taken_back = song_->undoLabel();
+    if (!song_->undo()) return false;
+    // A "done" notice replaces the one before it, so a run of undos leaves
+    // one notice, naming where the song has got to.
+    notify(QStringLiteral("done"), tr("Undid · %1").arg(taken_back));
+    return true;
+}
+
+bool AppController::redo() {
+    if (song_ == nullptr) return false;
+    const auto done_again = song_->redoLabel();
+    if (!song_->redo()) return false;
+    notify(QStringLiteral("done"), tr("Redid · %1").arg(done_again));
+    return true;
+}
+
 bool AppController::rebuildEngine(const blokkily::TrackRemap* remap) {
     if (song_ == nullptr || transport_ == nullptr) return false;
     // Asked for by something that ran while a load drew a frame: the load is

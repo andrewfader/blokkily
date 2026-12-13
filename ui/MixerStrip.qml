@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Format.js" as Format
 
 // One mixer track: its name and instrument, mute and solo, its arm and
 // input channel, a peak meter, gain and pan. Every control writes to the
@@ -193,6 +194,21 @@ Rectangle {
             accent: Theme.blue
             value: modelData.pan
             readout: modelData.panText
+            // Typed the way it reads: "L20", "C" or "R35" in percent of a
+            // side ("L" or "R" alone is hard over). A plain number is percent
+            // too, negative to the left; one no larger than 1 is the dial's
+            // own -1 (left) to 1 (right).
+            parseReadout: function(text) {
+                const typed = text.trim().toUpperCase()
+                const side = typed.charAt(0)
+                if (side === "C") return 0
+                if (side !== "L" && side !== "R") {
+                    const plain = Format.typedNumber(typed)
+                    return Math.abs(plain) > 1 ? plain / 100 : plain
+                }
+                const percent = typed.length > 1 ? Math.abs(Format.typedNumber(typed.slice(1))) : 100
+                return (side === "L" ? -percent : percent) / 100
+            }
             onMoved: function(v) { songModel.setTrackPan(trackIndex, v) }
             onTouched: function(held) { appController.touchStrip(trackIndex, "pan", held) }
         }

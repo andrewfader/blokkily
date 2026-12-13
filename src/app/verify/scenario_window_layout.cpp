@@ -4,20 +4,128 @@
 // keys and the tour bring them out; a wide window docks them only when
 // DOCK · WHEN WIDE is on, and auto-hide off docks one; the editors' panels
 // move by their grips and the keyboard is sized by the gap under it; a bar
-// widens by its inner edge; RESET puts it all back.
+// widens by its inner edge; RESET puts it all back. Alt and a number pick a
+// view, Ctrl+, opens SETTINGS and Ctrl+T adds a track; the keys sheet lists the
+// note keys, finds a key by what it does, and is held to the window's live
+// Shortcuts and to the guide's key table (features/keys_sheet.feature).
 // Everything is driven through pointer and key events at the real window.
 #include "verify/harness.hpp"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QFile>
+#include <QJSValue>
+#include <QKeySequence>
+#include <QVariantMap>
 
 #include <cmath>
+#include <cstring>
 #include <functional>
 #include <iostream>
+#include <map>
+#include <set>
 #include <source_location>
 
 namespace blokkily::verify {
 namespace {
+
+// The keys the window's own Shortcuts answer, in Qt's portable text. A
+// standard key answers every binding the platform gives it (Copy is also
+// Ctrl+Insert on Linux); `listed` holds the one each Shortcut is known by, the
+// first, and `answered` all of them.
+struct WindowKeys {
+    std::set<QString> listed;
+    std::set<QString> answered;
+};
+
+QString portable(const QKeySequence& keys) { return keys.toString(QKeySequence::PortableText); }
+
+void add_sequence(WindowKeys& keys, const QVariant& sequence) {
+    if (sequence.metaType().id() == QMetaType::QString) {
+        const QString text = portable(QKeySequence::fromString(sequence.toString(), QKeySequence::PortableText));
+        if (text.isEmpty()) return;
+        keys.listed.insert(text);
+        keys.answered.insert(text);
+        return;
+    }
+    if (!sequence.isValid() || sequence.toInt() == 0) return;
+    const auto bindings = QKeySequence::keyBindings(static_cast<QKeySequence::StandardKey>(sequence.toInt()));
+    if (bindings.isEmpty()) return;
+    keys.listed.insert(portable(bindings.front()));
+    for (const auto& binding : bindings) keys.answered.insert(portable(binding));
+}
+
+// The sheet and the history answer their own key again while they are open,
+// and the tour keeps keys of its own: those mirror window keys, and are not
+// window keys themselves.
+bool inside_overlay_mirror(const QObject* object) {
+    for (const QObject* up = object->parent(); up != nullptr; up = up->parent())
+        if (up->inherits("QQuickPopup") || up->objectName() == QLatin1String("tutorial")) return true;
+    return false;
+}
+
+WindowKeys collect_window_shortcuts(QQuickWindow* window) {
+    WindowKeys keys;
+    for (QObject* object : window->findChildren<QObject*>()) {
+        if (std::strcmp(object->metaObject()->className(), "QQuickShortcut") != 0 || inside_overlay_mirror(object))
+            continue;
+        add_sequence(keys, object->property("sequence"));
+        for (const QVariant& sequence : object->property("sequences").toList()) add_sequence(keys, sequence);
+    }
+    return keys;
+}
+
+// One row of the keys sheet, as KeysSheet.qml lists it: the keys shown, the
+// window keys they stand for, whether they are scoped - answered by the note
+// entry or a mode rather than by a window Shortcut - and what they do.
+struct SheetRow {
+    QString keys;
+    QStringList sequences;
+    bool scoped = false;
+    QString what;
+};
+
+std::vector<SheetRow> sheet_rows(const QObject* sheet) {
+    std::vector<SheetRow> rows;
+    QVariant groups = sheet->property("groups");
+    if (groups.canConvert<QJSValue>()) groups = groups.value<QJSValue>().toVariant();
+    for (const QVariant& group : groups.toList()) {
+        for (const QVariant& entry : group.toMap().value(QStringLiteral("keys")).toList()) {
+            const auto row = entry.toMap();
+            SheetRow sheet_row{row.value(QStringLiteral("keys")).toString(), {},
+                               row.value(QStringLiteral("scoped")).toBool(),
+                               row.value(QStringLiteral("what")).toString()};
+            for (const QVariant& sequence : row.value(QStringLiteral("sequences")).toList())
+                sheet_row.sequences.append(
+                    portable(QKeySequence::fromString(sequence.toString(), QKeySequence::PortableText)));
+            rows.push_back(sheet_row);
+        }
+    }
+    return rows;
+}
+
+// A key table's row: the keys, and what they do.
+using KeysLine = std::pair<QString, QString>;
+
+// Every table row under the guide's "## Keyboard shortcuts", up to the next
+// section, as its keys and its action; the header rows are left out.
+std::set<KeysLine> guide_keyboard_table(const QString& path) {
+    QFile guide(path);
+    std::set<KeysLine> table;
+    if (!guide.open(QIODevice::ReadOnly | QIODevice::Text)) return table;
+    bool inside = false;
+    for (const QString& line : QString::fromUtf8(guide.readAll()).split(QLatin1Char('\n'))) {
+        if (line.startsWith(QLatin1String("## "))) {
+            inside = line.trimmed() == QLatin1String("## Keyboard shortcuts");
+            continue;
+        }
+        if (!inside || !line.startsWith(QLatin1Char('|'))) continue;
+        const QString keys = line.section(QLatin1Char('|'), 1, 1).trimmed();
+        if (keys == QLatin1String("Keys") || keys.startsWith(QLatin1String("---"))) continue;
+        table.insert({keys, line.section(QLatin1Char('|'), 2, 2).trimmed()});
+    }
+    return table;
+}
 
 void run_window_layout(VerifyContext& ctx) {
     auto& c = ctx.controller;
@@ -374,6 +482,64 @@ void run_window_layout(VerifyContext& ctx) {
     }
     ctx.reached("window layout: the step grid's gap sizes it and its grip moves it under the tracker and roll");
 
+    // ------------------------------------------- views from the keyboard
+    {
+        check(window->setProperty("view", "ALL"));
+        settle(50);
+        const int notes_before = ctx.pattern.rowCount();
+        auto* roll = ctx.named("pianoRollView");
+        const double roll_beside_tracker = roll ? roll->width() : 0;
+        ctx.chord_key(Qt::Key_4, Qt::AltModifier);
+        settle(50);
+        check(window->property("view").toString() == "PIANO" && flag(ctx.named("viewPIANO"), "on"));
+        // Alone, the roll takes the width the tracker had beside it.
+        std::cerr << "piano roll " << roll_beside_tracker << " wide in ALL, at Alt+4 " << (roll ? roll->width() : -1)
+                  << 'x' << (roll ? roll->height() : -1) << '\n';
+        check(VerifyContext::usable(roll, 600, 200) && roll->width() > roll_beside_tracker + 200);
+        check(ctx.pattern.rowCount() == notes_before);
+        ctx.chord_key(Qt::Key_7, Qt::AltModifier);
+        settle(50);
+        check(window->property("view").toString() == "LAUNCH" && VerifyContext::usable(ctx.named("launcherView"), 400, 100));
+        // A field with the keyboard keeps Alt and a digit for itself.
+        ctx.chord_key(Qt::Key_K, Qt::ControlModifier);
+        settle(50);
+        auto* prompt = ctx.named("promptField");
+        check(prompt && prompt->hasActiveFocus());
+        ctx.chord_key(Qt::Key_3, Qt::AltModifier);
+        settle(50);
+        check(window->property("view").toString() == "LAUNCH");
+        ctx.type_key(Qt::Key_Escape, QString());
+        settle(50);
+        check(prompt && !prompt->hasActiveFocus());
+        ctx.chord_key(Qt::Key_Comma, Qt::ControlModifier);
+        settle(50);
+        check(window->property("view").toString() == "SETTINGS" && flag(ctx.named("viewSETTINGS"), "on"));
+        ctx.chord_key(Qt::Key_Comma, Qt::ControlModifier);
+        settle(50);
+        check(window->property("view").toString() == "LAUNCH");
+        ctx.reached("window layout: Alt and a number pick a view, not while a field has the keys, and Ctrl+, opens SETTINGS and goes back");
+
+        // At 1280 px the chips are short; the hint says what each one is.
+        auto* launch = ctx.named("viewLAUNCH");
+        const QString hint = launch ? launch->property("hint").toString() : QString();
+        std::cerr << "LAUNCH chip reads " << (launch ? launch->property("text").toString().toStdString() : "?")
+                  << ", its hint " << hint.toStdString() << '\n';
+        check(hint.contains("Scene launcher") && hint.contains("Alt+7"));
+        ctx.reached("window layout: a view chip's hint names the view in full and its key");
+
+        check(window->setProperty("view", "ALL"));
+        settle(50);
+        const int tracks = ctx.song.trackCount();
+        ctx.chord_key(Qt::Key_T, Qt::ControlModifier);
+        settle(50);
+        check(ctx.song.trackCount() == tracks + 1 && ctx.song.selectedTrack() == tracks);
+        check(ctx.named(QStringLiteral("mixerStrip%1").arg(tracks)) != nullptr);
+        c.undo();
+        settle(50);
+        check(ctx.song.trackCount() == tracks);
+        ctx.reached("window layout: Ctrl+T adds a track, selected and in the mixer, and one undo removes it");
+    }
+
     // ------------------------------------------------- a bar widens
     check(click("viewSETTINGS"));
     check(click("autoHideMixer"));
@@ -396,30 +562,136 @@ void run_window_layout(VerifyContext& ctx) {
         check(sheet && sheet->property("opened").toBool());
         auto* content = sheet ? sheet->property("contentItem").value<QQuickItem*>() : nullptr;
         check(VerifyContext::usable(content, 400, 300));
-        // It names a key and what it does, readable in full.
-        bool named = false;
-        const std::function<void(QQuickItem*)> look = [&](QQuickItem* item) {
-            if (item == nullptr) return;
-            if (item->property("text").toString() == "Ctrl+M" && item->isVisible() && item->width() > 20) named = true;
-            for (auto* child : item->childItems()) look(child);
+        // Every label down the sheet, so a row is found by what it reads.
+        const auto labels = [&] {
+            std::vector<QQuickItem*> found;
+            const std::function<void(QQuickItem*)> walk = [&](QQuickItem* item) {
+                if (item == nullptr) return;
+                if (item->objectName().startsWith(QLatin1String("keysRow"))) found.push_back(item);
+                for (auto* child : item->childItems()) walk(child);
+            };
+            walk(content);
+            return found;
         };
-        look(content);
-        check(named);
+        const auto label_reading = [&](const QString& text) -> QQuickItem* {
+            for (auto* label : labels())
+                if (label->property("text").toString() == text) return label;
+            return nullptr;
+        };
+        // It names a key and what it does, readable in full, the note keys too.
+        auto* mute = label_reading(QStringLiteral("Ctrl+M"));
+        check(mute && mute->isVisible() && mute->width() > 20);
+        for (const QString& row : {QStringLiteral("Z S X D C V G B H N J M"), QStringLiteral("Q 2 W 3 E R 5 T 6 Y 7 U I")}) {
+            auto* label = label_reading(row);
+            std::cerr << row.toStdString() << ": " << (label ? label->width() : -1) << " px\n";
+            check(VerifyContext::reads_whole(label, row));
+        }
+        auto* search = ctx.named("keysSearch");
+        check(search && search->hasActiveFocus() && VerifyContext::usable(search, 200, 20));
+        // Taller than the window, it says there is more below: FILE and
+        // WINDOW are under the fold, and a bar shows the way to them.
+        auto* scroll = ctx.named("keysScroll");
+        const bool taller = content && content->property("contentHeight").toDouble() > content->height() + 0.5;
+        std::cerr << "keys sheet " << (content ? content->property("contentHeight").toDouble() : -1) << " px of rows in "
+                  << (content ? content->height() : -1) << " px\n";
+        check(scroll && scroll->isVisible() == taller);
+        // The evidence shows the sheet alone: the notice of an earlier step
+        // dismissed, and the pointer off the chip whose hint it left up.
+        for (const QVariant& notice : c.notices()) c.dismissNotice(notice.toMap().value("id").toInt());
+        if (search) ctx.mouse_at(search, {10, 10}, QEvent::MouseMove, Qt::NoButton, Qt::NoButton);
+        settle(300);
         if (ctx.parser.isSet("screenshot")) {
             QString path = ctx.parser.value("screenshot");
             check(ctx.save_screenshot_to(path.left(path.size() - 4) + QStringLiteral("-keys.png")));
         }
+        ctx.reached("window layout: Ctrl+/ lists the keys, those that write notes too, with its search ready");
+
+        // A search for what a key does, typed where notes would otherwise be written.
+        const QPointF search_at = search ? search->mapToScene({0, 0}) : QPointF{};
+        ctx.pattern.selectStep(4);
+        const int notes_before = ctx.pattern.rowCount();
+        for (const auto& [key, letter] : {std::pair{Qt::Key_S, "s"}, {Qt::Key_O, "o"}, {Qt::Key_L, "l"}, {Qt::Key_O, "o"}})
+            ctx.type_key(key, QString::fromLatin1(letter));
+        settle(50);
+        check(search && search->property("text").toString() == "solo");
+        int listed = 0;
+        for (auto* label : labels()) {
+            if (label->objectName() != QLatin1String("keysRowWhat") || !label->isVisible()) continue;
+            ++listed;
+            const bool about_solo = label->property("text").toString().contains("solo", Qt::CaseInsensitive);
+            if (!about_solo) std::cerr << "listed for solo: " << label->property("text").toString().toStdString() << '\n';
+            check(about_solo);
+        }
+        std::cerr << listed << " rows about solo\n";
+        check(listed >= 2);
+        // The field stays where the eye is while the rows under it filter.
+        settle(50);
+        check(search && search->mapToScene({0, 0}) == search_at);
+        if (ctx.parser.isSet("screenshot")) {
+            QString path = ctx.parser.value("screenshot");
+            check(ctx.save_screenshot_to(path.left(path.size() - 4) + QStringLiteral("-keys-search.png")));
+        }
+        check(ctx.pattern.rowCount() == notes_before && ctx.song.selectedTrack() >= 0);
         ctx.type_key(Qt::Key_Escape, QString());
         settle(300);
         check(sheet && !sheet->property("opened").toBool());
+        ctx.type_key(Qt::Key_Z, QStringLiteral("z"));
+        layout();
+        check(ctx.pattern.hasStep(4) && ctx.pattern.selectedStep() == 5);
+        c.undo();
+        layout();
+        ctx.reached("window layout: the sheet finds the solo keys by what they do, and Escape gives the notes back");
+
         check(click("keysButton"));
         settle(300);
         check(sheet && sheet->property("opened").toBool() && flag(ctx.named("keysButton"), "on"));
         ctx.chord_key(Qt::Key_Slash, Qt::ControlModifier);
         settle(300);
         check(sheet && !sheet->property("opened").toBool());
+        ctx.reached("window layout: Ctrl+/ and the ? open and close the sheet");
+
+        // ---------------------------------------- no key goes unlisted
+        const WindowKeys live = collect_window_shortcuts(window);
+        const auto rows = sheet ? sheet_rows(sheet) : std::vector<SheetRow>{};
+        std::set<QString> in_sheet;
+        std::set<KeysLine> shown;
+        for (const auto& row : rows) {
+            shown.insert({row.keys, row.what});
+            for (const auto& sequence : row.sequences) in_sheet.insert(sequence);
+        }
+        std::cerr << live.listed.size() << " window keys, " << rows.size() << " sheet rows\n";
+        check(live.listed.size() > 40 && rows.size() > 30);
+        for (const auto& key : live.listed) {
+            if (in_sheet.contains(key)) continue;
+            std::cerr << "the window answers " << key.toStdString() << " but the keys sheet does not list it\n";
+            check(false);
+        }
+        for (const auto& row : rows) {
+            if (row.scoped) continue;
+            check(!row.sequences.isEmpty());
+            for (const auto& sequence : row.sequences) {
+                if (live.answered.contains(sequence)) continue;
+                std::cerr << "the keys sheet lists " << sequence.toStdString() << " (" << row.keys.toStdString()
+                          << ") but no window Shortcut answers it\n";
+                check(false);
+            }
+        }
+        // The guide's table reads as the sheet does, keys and actions alike.
+        const std::set<KeysLine> guide = guide_keyboard_table(qEnvironmentVariable("BLOKKILY_USAGE_DOC"));
+        check(!guide.empty());
+        const auto describe = [](const KeysLine& line) { return (line.first + " | " + line.second).toStdString(); };
+        for (const auto& line : shown) {
+            if (guide.contains(line)) continue;
+            std::cerr << "docs/usage.md's key table leaves out " << describe(line) << '\n';
+            check(false);
+        }
+        for (const auto& line : guide) {
+            if (shown.contains(line)) continue;
+            std::cerr << "docs/usage.md's key table has " << describe(line) << ", which the sheet does not\n";
+            check(false);
+        }
+        ctx.reached("window layout: every window key is in the sheet, every sheet key is answered, and the guide lists the same keys and actions");
     }
-    ctx.reached("window layout: Ctrl+/ and the ? list the keys");
 
     // ------------------------------------------------------- reset
     // SETTINGS opens where the editors were, below the keyboard moved to

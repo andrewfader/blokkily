@@ -19,9 +19,12 @@ Rectangle {
         if (modifiers & Qt.ControlModifier) songModel.setPartSwing(amount)
         else songModel.setPatternSwing(amount)
     }
-    HoverHandler { id: swingHover }
-    ToolTip.visible: swingHover.hovered; ToolTip.delay: 700
-    ToolTip.text: qsTr("Swing for every track of the pattern. Ctrl: this track only. Shift: steps of 25%")
+    // Said on the hint line; a tooltip only with the line off.
+    GestureHints { id: swingHover; sentence: root.hint }
+    readonly property string hint:
+        qsTr("Swing for every track of the pattern. Ctrl: this track only. Shift: steps of 25%")
+    ToolTip.visible: !Hints.lineShown && swingHover.hovered; ToolTip.delay: 700
+    ToolTip.text: hint
     RowLayout {
         id: row
         anchors.centerIn: parent
