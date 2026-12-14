@@ -92,8 +92,9 @@ ctest --test-dir build --output-on-failure
 
 `./build/blokkily_cli` runs the headless scheduler demo.
 
-Linux is the primary platform. macOS builds with Homebrew's Qt and libraries,
-and Windows builds with MSVC, vcpkg and the official Qt binaries. The CI
+Linux is the primary platform. macOS builds with Homebrew's Qt and libraries on
+Apple Silicon and with vcpkg and the official Qt binaries on Intel, and
+Windows builds with MSVC, vcpkg and the official Qt binaries. The CI
 workflows in `.github/workflows/` (`platforms.yml` and `release.yml`) show the
 exact commands for each.
 

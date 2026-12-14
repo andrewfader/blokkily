@@ -297,10 +297,12 @@ jobs:
             build/artifacts/package-smoke.png
 
   macos:
-    # The same toolchain as the macOS leg in platforms.yml: Homebrew Qt and
-    # dependencies, made into a self-contained Blokkily.app by macdeployqt.
-    # Apple Silicon and Intel, each with its own Homebrew: the libraries
-    # Homebrew installs are for the machine's own architecture only.
+    # A self-contained Blokkily.app made by macdeployqt, for Apple Silicon and
+    # for Intel. Apple Silicon has the toolchain of the macOS leg in
+    # platforms.yml: Homebrew Qt and dependencies. Homebrew no longer has
+    # bottles for Intel and would build Qt and everything under it from
+    # source, so Intel has the toolchain of the Windows leg instead: vcpkg
+    # dependencies and the official Qt binaries.
     name: Build & Package (macOS ${{ matrix.arch }})
     strategy:
       fail-fast: false
@@ -317,21 +319,108 @@ jobs:
     env:
       TEST_SF2_URL: https://raw.githubusercontent.com/free-wheeling/freewheeling/2ec066ee67614300a8b3dc61de7d059971883747/data/basic.sf2
       TEST_SF2_SHA256: 2e6cf4a8a1d78e6be3b00a0c22358d3ceec8c5a27a000714e65215e3f9b1d15a
+      VCPKG_TAG: '2026.10.16'
+      VCPKG_TRIPLET: x64-osx-blokkily
+      # A static x86_64 ffmpeg with libx264, for the scope video export test.
+      FFMPEG_URL: https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-x64.gz
+      FFMPEG_SHA256: 929b375c1182d956c51f7ac25e0b2b0411fb01f6f407aa15c9758efeb4242106
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
       # Only the Qt modules the Linux packages are built from: macdeployqt
       # copies whole QML import trees, so the qt meta-formula would put Qt 3D,
       # WebEngine's PDF and the rest of Qt into the bundle.
-      - name: Install dependencies
+      - name: Install dependencies (Homebrew)
+        if: matrix.arch == 'arm64'
         # fluidsynth.pc requires readline, which Homebrew keeps out of the
         # pkg-config search path (keg-only).
         run: |
           brew install ninja pkgconf qtbase qtdeclarative qtshadertools qtsvg qttools fluid-synth readline rtaudio rtmidi libsndfile libsamplerate rubberband ffmpeg
           echo "PKG_CONFIG_PATH=$(brew --prefix readline)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
+          echo "DEPS_PREFIX=$(brew --prefix)" >> "$GITHUB_ENV"
+          echo "QMAKE=$(brew --prefix qtbase)/bin/qmake" >> "$GITHUB_ENV"
 
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - name: Restore vcpkg packages
+        if: matrix.arch == 'x86_64'
+        uses: actions/cache/restore@v4
         with:
-          submodules: recursive
+          path: ~/.cache/vcpkg/archives
+          key: vcpkg-macos-x86_64-${{ hashFiles('.github/workflows/release.yml') }}
+          # vcpkg's archives are keyed by content, so any older set helps.
+          restore-keys: vcpkg-macos-x86_64-
+
+      # Shared libraries, as on Windows, built for the macOS the official Qt
+      # runs on. They carry @rpath install names, so the bundle needs only
+      # the libraries themselves and a runtime path to them.
+      - name: Install dependencies (vcpkg)
+        if: matrix.arch == 'x86_64'
+        run: |
+          command -v ninja pkg-config
+          vcpkg="$RUNNER_TEMP/vcpkg"
+          git clone --quiet --depth 1 --branch "$VCPKG_TAG" https://github.com/microsoft/vcpkg "$vcpkg"
+          "$vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          mkdir -p "$RUNNER_TEMP/triplets"
+          cat > "$RUNNER_TEMP/triplets/$VCPKG_TRIPLET.cmake" <<'TRIPLET'
+          set(VCPKG_TARGET_ARCHITECTURE x64)
+          set(VCPKG_CRT_LINKAGE dynamic)
+          set(VCPKG_LIBRARY_LINKAGE dynamic)
+          set(VCPKG_CMAKE_SYSTEM_NAME Darwin)
+          set(VCPKG_OSX_ARCHITECTURES x86_64)
+          set(VCPKG_OSX_DEPLOYMENT_TARGET 13.0)
+          set(VCPKG_BUILD_TYPE release)
+          TRIPLET
+          if ! "$vcpkg/vcpkg" install --overlay-triplets="$RUNNER_TEMP/triplets" --triplet "$VCPKG_TRIPLET" \
+              fluidsynth rtaudio rtmidi libsndfile libsamplerate rubberband; then
+            # The log of whatever failed, which vcpkg only names.
+            find "$vcpkg/buildtrees" -name '*.log' -newer "$RUNNER_TEMP/triplets/$VCPKG_TRIPLET.cmake" -print0 \
+              | xargs -0 ls -t | head -n 3 | while read -r log; do echo "::group::$log"; tail -n 120 "$log"; echo "::endgroup::"; done
+            exit 1
+          fi
+          root="$vcpkg/installed/$VCPKG_TRIPLET"
+          ls "$root/lib"
+          echo "VCPKG_ROOT_DIR=$root" >> "$GITHUB_ENV"
+
+      - name: Save vcpkg packages
+        if: matrix.arch == 'x86_64'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: vcpkg-macos-x86_64-${{ hashFiles('.github/workflows/release.yml') }}
+
+      - name: Install Qt
+        if: matrix.arch == 'x86_64'
+        uses: jurplel/install-qt-action@v4
+        with:
+          # The newest Qt aqt can install; it cannot read 6.11's repository.
+          version: '6.10.*'
+          arch: clang_64
+          modules: qtshadertools
+          cache: true
+
+      # The scope video export test encodes through ffmpeg, and CMake will
+      # not configure the test suite without it.
+      - name: Install ffmpeg
+        if: matrix.arch == 'x86_64'
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors --max-time 300 -o ffmpeg.gz "$FFMPEG_URL"
+          echo "$FFMPEG_SHA256  ffmpeg.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/ffmpeg"
+          gunzip -c ffmpeg.gz > "$RUNNER_TEMP/ffmpeg/ffmpeg"
+          chmod +x "$RUNNER_TEMP/ffmpeg/ffmpeg"
+          rm ffmpeg.gz
+          "$RUNNER_TEMP/ffmpeg/ffmpeg" -hide_banner -encoders | grep libx264
+          echo "$RUNNER_TEMP/ffmpeg" >> "$GITHUB_PATH"
+
+      # After Qt is installed: its action sets PKG_CONFIG_PATH itself.
+      - name: Point the build at vcpkg and Qt
+        if: matrix.arch == 'x86_64'
+        run: |
+          echo "PKG_CONFIG_PATH=$VCPKG_ROOT_DIR/lib/pkgconfig:$VCPKG_ROOT_DIR/share/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
+          echo "DEPS_PREFIX=$QT_ROOT_DIR;$VCPKG_ROOT_DIR" >> "$GITHUB_ENV"
+          echo "QMAKE=$QT_ROOT_DIR/bin/qmake" >> "$GITHUB_ENV"
 
       - name: Fetch test SoundFont
         run: |
@@ -341,7 +430,7 @@ jobs:
       - name: Configure CMake (Release)
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH="$(brew --prefix)" \
+            -DCMAKE_PREFIX_PATH="$DEPS_PREFIX" \
             -DBLOKKILY_TEST_SF2="$PWD/basic.sf2"
 
       - name: Build
@@ -351,7 +440,7 @@ jobs:
         run: ctest --test-dir build --output-on-failure
 
       # A bundle of the three executables, the application's Qt frameworks,
-      # QML imports and plugins, and every Homebrew library they link. The
+      # QML imports and plugins, and every Homebrew or vcpkg library they link. The
       # offscreen platform is deployed too, so the package can be smoke-tested
       # (and run headless) without reaching into the Qt installation.
       - name: Package
@@ -379,19 +468,45 @@ jobs:
           </dict>
           </plist>
           PLIST
-          plugins="$("$(brew --prefix qtbase)/bin/qmake" -query QT_INSTALL_PLUGINS)"
+          plugins="$("$QMAKE" -query QT_INSTALL_PLUGINS)"
           cp "$plugins/platforms/libqoffscreen.dylib" "$app/Contents/PlugIns/platforms/"
+          outside='/opt/homebrew|/usr/local'
+          if [ -n "${VCPKG_ROOT_DIR:-}" ]; then
+            # The vcpkg libraries, found through the runtime path macdeployqt
+            # gives the executables for the Qt frameworks.
+            mkdir -p "$app/Contents/Frameworks"
+            cp -a "$VCPKG_ROOT_DIR"/lib/*.dylib "$app/Contents/Frameworks/"
+            outside="$outside|$RUNNER_TEMP|$QT_ROOT_DIR"
+          fi
           macdeployqt "$app" -qmldir=ui -always-overwrite \
             -executable="$bin/blokkily_scan" -executable="$bin/blokkily_cli" \
             -executable="$bin/blokkily_plugin_host" \
             -executable="$app/Contents/PlugIns/platforms/libqoffscreen.dylib"
+          if [ -n "${VCPKG_ROOT_DIR:-}" ]; then
+            # Qt's binaries come with database drivers linked against
+            # client libraries that are not part of Qt; nothing here uses
+            # them.
+            rm -f "$app"/Contents/PlugIns/sqldrivers/libqsql{mimer,odbc,psql}.dylib
+            # Only the bundle's own runtime path: the build tree's point at
+            # vcpkg and Qt on the build machine.
+            for exe in "$bin"/*; do
+              otool -l "$exe" | awk '$1 == "cmd" { cmd = $2 } cmd == "LC_RPATH" && $1 == "path" { print $2 }' > rpaths.txt
+              cat rpaths.txt
+              { grep -v '^@' rpaths.txt || true; } | sort -u | while read -r rpath; do
+                install_name_tool -delete_rpath "$rpath" "$exe"
+              done
+              grep -Eqx '@(executable|loader)_path/\.\./Frameworks' rpaths.txt \
+                || install_name_tool -add_rpath @executable_path/../Frameworks "$exe"
+            done
+            rm rpaths.txt
+          fi
           # Nothing in the bundle may still load from Homebrew. A library's
           # own install name (otool -D) is not a dependency and is skipped.
           bad=0
           while IFS= read -r -d '' f; do
             file -b "$f" | grep -q Mach-O || continue
             self="$(otool -D "$f" | sed -n 2p)"
-            if otool -L "$f" | tail -n +2 | awk -v self="$self" '$1 != self' | grep -E '/opt/homebrew|/usr/local'; then
+            if otool -L "$f" | tail -n +2 | awk -v self="$self" '$1 != self' | grep -E "$outside"; then
               echo "::error::$f links outside the bundle"
               bad=1
             fi
@@ -426,10 +541,15 @@ jobs:
           PY
           cat smoke.sh
           # Homebrew's kegs moved out of the way, every link into them broken:
-          # its whole prefix cannot go on Intel, where it is /usr/local.
-          cellar="$(brew --cellar)"
-          sudo mv "$cellar" "$cellar.away"
-          trap 'sudo mv "$cellar.away" "$cellar"' EXIT
+          # its whole prefix cannot go on Intel, where it is /usr/local. On
+          # Intel, vcpkg's libraries and the Qt installation go with them.
+          away=("$(brew --cellar)")
+          if [ -n "${VCPKG_ROOT_DIR:-}" ]; then
+            away+=("$VCPKG_ROOT_DIR" "$QT_ROOT_DIR")
+          fi
+          restore() { for path in "${away[@]}"; do sudo mv "$path.away" "$path"; done; }
+          trap restore EXIT
+          for path in "${away[@]}"; do sudo mv "$path" "$path.away"; done
           /bin/bash smoke.sh
           test -s build/artifacts/package-smoke.png
 
