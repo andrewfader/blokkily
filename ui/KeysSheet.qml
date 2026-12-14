@@ -43,6 +43,16 @@ Popup {
         search.forceActiveFocus()
     }
 
+    // The keys column holds the longest row of note keys on one line in the
+    // font as this platform draws it, a little wider on some than others;
+    // a row with more to say than that wraps.
+    TextMetrics {
+        id: longestNoteKeys
+        font.family: Theme.mono; font.pixelSize: 11; font.bold: true
+        text: "Q 2 W 3 E R 5 T 6 Y 7 U I"
+    }
+    readonly property real keysColumn: Math.max(170, Math.ceil(longestNoteKeys.advanceWidth) + 2)
+
     readonly property var groups: [
         { title: QT_TR_NOOP("TRANSPORT"), keys: [
             { keys: "Space", sequences: ["Space"], what: QT_TR_NOOP("Play or stop") },
@@ -250,7 +260,7 @@ Popup {
                                 spacing: 10
                                 Label {
                                     objectName: "keysRowKeys"
-                                    Layout.preferredWidth: 170
+                                    Layout.preferredWidth: sheet.keysColumn
                                     text: qsTr(modelData.keys)
                                     color: Theme.ink; font.family: Theme.mono
                                     font.pixelSize: 11; font.bold: true
